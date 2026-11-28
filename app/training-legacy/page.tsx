@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { VAULT_BASE_URL } from '@/lib/vault-client'
 import { getQuizForModule } from '@/app/data/quizzes'
+import { completedModulesFromEvidence, type QuizEvidenceRow } from '@/lib/training/evidence'
 import type { Quiz } from '@/app/data/quizzes'
 import QuizModal from '@/app/components/QuizModal'
 import ReadingLesson from '@/app/components/ReadingLesson'
@@ -232,12 +233,17 @@ export default function TrainingPage() {
 
   // Get completed modules for a given volume number
   const getCompletedModules = useCallback(
-    (vol: number): number[] => {
-      const volStr = `volume-${vol}`
-      const prog = trainingProgress.find(p => p.volume === volStr)
-      return prog?.completed_modules || []
-    },
-    [trainingProgress]
+    (vol: number): number[] =>
+      // HR-PROGRESS-INTEGRITY — a module WITH a quiz is complete only on a
+      // PASSED graded quiz row; the learner-written completed_modules list is
+      // kept only for modules that have no quiz (nothing to grade).
+      completedModulesFromEvidence(
+        vol,
+        (quizResults || []) as unknown as QuizEvidenceRow[],
+        trainingProgress.find(p => p.volume === `volume-${vol}`)?.completed_modules,
+        (m) => getQuizForModule(vol, m) !== null,
+      ),
+    [trainingProgress, quizResults]
   )
 
   // Check if a module is unlocked. Module rule: first module of each volume

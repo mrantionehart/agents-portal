@@ -64,7 +64,12 @@ beforeEach(() => {
   global.fetch = jest.fn(async (url: string) => {
     if (url === '/api/training/catalog') return resp({ modules: MODULES, videos: [VIDEO, ...LESSONS], progress: progressRows })
     if (url === '/api/training/progress')
-      return resp({ trainingProgress: [{ volume: 'volume-1', completed_modules: [1, 13], test_scores: {}, volume_completed: false }], quizResults: [] })
+      // HR-PROGRESS-INTEGRITY: modules 1 and 13 are complete because their
+      // GRADED quiz rows passed, not because completed_modules says so.
+      return resp({
+        trainingProgress: [{ volume: 'volume-1', completed_modules: [1, 13], test_scores: {}, volume_completed: false }],
+        quizResults: [1, 13].map((m) => ({ volume: 1, module_num: m, score: 100, passed: true, attempt_num: 1, certification_id: null, quiz_id: null })),
+      })
     if (url.startsWith('/api/training/sign-video')) return resp({ url: 'https://signed.example/m1.mp4' })
     return resp({})
   }) as any

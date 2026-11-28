@@ -22,6 +22,7 @@ function fakeSupabase() {
       chain.select = () => chain
       chain.eq = (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v || !(k in r)); return chain }
       chain.order = (k: string) => { rows = [...rows].sort((a, b) => Number(a[k]) - Number(b[k])); return chain }
+      chain.is = () => chain // HR-PROGRESS-INTEGRITY: the loader also reads graded quiz passes
       chain.then = (res: (v: { data: Row[] }) => unknown) => Promise.resolve({ data: rows }).then(res)
       return chain
     },
