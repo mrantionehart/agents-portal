@@ -90,8 +90,12 @@ export default function PortalNotificationsPage() {
         setRows([]);
         return;
       }
+      // `metadata` carries the transaction id for a contract signature notice,
+      // whose `related_id` is a form instance and therefore not addressable in
+      // this app. Without it those rows render with no link. See
+      // `linkTargetFor`.
       const select =
-        "id,user_id,title,body,type,read_at,created_at,action_url,related_type,related_id";
+        "id,user_id,title,body,type,read_at,created_at,action_url,related_type,related_id,metadata";
       const url =
         `${REST_BASE}/notifications?select=${select}` +
         `&user_id=eq.${encodeURIComponent(user.id)}` +

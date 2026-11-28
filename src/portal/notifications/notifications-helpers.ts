@@ -27,6 +27,17 @@ export interface NotificationRow {
    *  surface a deep-link for is "transaction" (→ /workspace/<uuid>). */
   related_type?: string | null;
   related_id?: string | null;
+  /**
+   * Producer metadata. Read for ONE thing: a contract signature notice's
+   * `transaction_id`.
+   *
+   * 🔑 WHY IT HAS TO COME FROM HERE. Vault's signature-lifecycle rows set
+   * `related_type: 'form_instance'` and `related_id` to the FORM INSTANCE id,
+   * and `related_id` cannot be changed to the transaction — it is the dedup
+   * ledger's key, and repointing it would re-announce every envelope in
+   * flight. The transaction id the Portal needs is in the metadata already.
+   */
+  metadata?: Record<string, unknown> | null;
 }
 
 // ── Categories ──────────────────────────────────────────────────────
@@ -173,6 +184,34 @@ function isTransactionRelatedType(t: string | null | undefined): boolean {
   return v === "transaction" || v === "deal";
 }
 
+/**
+ * Contract signature relatedness. Vault sets `related_type='form_instance'`
+ * with the FORM INSTANCE id in `related_id`.
+ *
+ * 🛑 THESE ROWS RENDERED WITH NO LINK AT ALL, and that is the defect this
+ * exists to fix. `form_instance` is not `transaction`, and the `action_url`
+ * Vault writes is `/paperwork/review?contract=<id>` — a VAULT broker route,
+ * correctly refused by `isSafeInternalUrl`. So `linkTargetFor` fell through to
+ * `null` and the agent got a bell row they could not click.
+ *
+ * It mattered little while Vault only announced ERL-14 and the broker-only
+ * acquisition line. Vault PR #2198 widened the notifier to every contract type
+ * with the assigned agent as the primary audience, which makes an unclickable
+ * row the normal case rather than the edge.
+ *
+ * 🔑 THE PORTAL DERIVES ITS OWN ROUTE, exactly as it does for `crm_followup`:
+ * one row, two apps, two route spaces. The producer's URL is never trusted.
+ */
+function isFormInstanceRelatedType(t: string | null | undefined): boolean {
+  return !!t && t.toLowerCase() === "form_instance";
+}
+
+/** The transaction a contract notice is about, from producer metadata. */
+function transactionIdFromMetadata(n: NotificationRow): string | null {
+  const raw = n.metadata?.transaction_id;
+  return typeof raw === "string" && UUID_RE.test(raw) ? raw : null;
+}
+
 /** Meeting deep-link relatedness. Vault sets related_type='meeting'. */
 function isMeetingRelatedType(t: string | null | undefined): boolean {
   return !!t && t.toLowerCase() === "meeting";
@@ -254,6 +293,16 @@ export function linkTargetFor(n: NotificationRow): string | null {
   //     there is no per-task route in this app, and inventing one would 404.
   if (isFollowupRelatedType(n.related_type)) {
     return "/follow-ups";
+  }
+  // 1d. Contract signature notice → the transaction workspace, which is where
+  //     the Documents tab and the executed copy live. The form instance id in
+  //     `related_id` is not addressable in this app, so the transaction comes
+  //     from metadata; without a usable one the row falls through to the
+  //     action_url check and then to null, rather than linking somewhere
+  //     invented.
+  if (isFormInstanceRelatedType(n.related_type)) {
+    const txn = transactionIdFromMetadata(n);
+    if (txn) return `/workspace/${txn}`;
   }
   // 2. Producer-provided action_url, ONLY if it points at an internal
   //    portal route. Vault could otherwise inject an external redirect.
