@@ -62,14 +62,38 @@ export type ChecklistStatusLabel =
   | 'Pending Broker Approval'
   | 'Changes Requested'
   | 'Approved — Awaiting Signature'
+  // AGENT-UPLOAD-HELD-1 — an approved document that was EXECUTED ELSEWHERE is
+  // not awaiting a signature; it already has them. See mapVaultStatusToLabel.
+  | 'Approved — Executed Copy On File'
   | 'Sent'
   | 'Signed'
   | 'Hidden'
 
 export type RequirementLabel = 'Required' | 'Conditional' | 'Optional'
 
-/** Vault form_instance status → checklist STATUS column label. */
-export function mapVaultStatusToLabel(status: VaultFormStatus): ChecklistStatusLabel {
+/**
+ * Vault form_instance status → checklist STATUS column label.
+ *
+ * 🔑 `hasUpload` CHANGES ONE ANSWER, and only one. AGENT-UPLOAD-HELD-1 let an
+ * agent file a copy of a publisher form executed outside Vault, for all 28
+ * forms the licensing hold refuses to generate. Those land in
+ * `pending_approval` and the Broker of Record approves them — at which point
+ * this function said "Approved — Awaiting Signature" about a document that
+ * already carried every signature it needs.
+ *
+ * 🛑 THAT UNDERSTATES RATHER THAN OVERSTATES, which is the safer direction,
+ * and it is still wrong: an agent reading it would go chasing signatures that
+ * are already on the page. Every other status keeps its label exactly, because
+ * `approved` is the only one whose meaning depends on where the signatures
+ * came from.
+ */
+export function mapVaultStatusToLabel(
+  status: VaultFormStatus,
+  opts: { hasUpload?: boolean } = {},
+): ChecklistStatusLabel {
+  if (status === 'approved' && opts.hasUpload) {
+    return 'Approved — Executed Copy On File'
+  }
   switch (status) {
     case 'blocked':
       return 'Blocked'
@@ -195,7 +219,7 @@ export function buildChecklistRows(
     const doc = docByForm.get(req.form_id) ?? null
     const rawStatus = doc?.status ?? null
     const statusLabel: ChecklistStatusLabel = doc
-      ? mapVaultStatusToLabel(doc.status)
+      ? mapVaultStatusToLabel(doc.status, { hasUpload: doc.has_upload ?? false })
       : 'Required'
     if (statusLabel === 'Hidden') continue
 

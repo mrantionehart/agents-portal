@@ -38,7 +38,17 @@ const doc = (status: string) => ({
   accepts_upload: true,
   generatable: true,
   e_sign: true,
-  has_upload: true,
+  // 🔑 FALSE SINCE AGENT-UPLOAD-HELD-1, and this is a fixture correction
+  // rather than a behaviour change. It was `true`, which says an executed
+  // copy is already on file — a state none of the assertions below examine,
+  // and one in which "Approved — Awaiting Signature" is now (correctly) not
+  // the label. This suite is about a document VAULT GENERATED that the broker
+  // approved and is about to send, so the fixture now says that.
+  //
+  // The uploaded variant is pinned next door, in
+  // ChecklistTable.held-form-upload.test.tsx [AHU-5] / [AHU-6], which assert
+  // the two labels against each other.
+  has_upload: false,
 })
 
 const requirement = {

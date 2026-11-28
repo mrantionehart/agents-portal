@@ -50,6 +50,12 @@ const STATUS_CLASS: Record<ChecklistStatusLabel, string> = {
   'Changes Requested': 'bg-rose-500/10 text-rose-300 border-rose-500/40',
   'Approved — Awaiting Signature':
     'bg-emerald-500/10 text-emerald-300 border-emerald-500/40',
+  // AGENT-UPLOAD-HELD-1 — an approved document executed outside Vault.
+  // 🔑 THE SAME CLASSES AS `Signed`, reused verbatim rather than varied: the
+  // document IS executed, so it belongs in that colour family, and an exact
+  // reuse cannot introduce a class the palette guard has not already seen.
+  'Approved — Executed Copy On File':
+    'bg-emerald-600/20 text-emerald-300 border-emerald-500/50',
   Signed: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50',
   Hidden: 'hidden',
 }
