@@ -253,17 +253,57 @@ describe("linkTargetFor (HOTFIX.1 — real schema)", () => {
   });
 });
 
+// ── HOTFIX.1's premise was RE-MEASURED on 2026-11-28 and is no longer true ──
+//
+// Both assertions below said `metadata` must never be selected, because the
+// column "doesn't exist in prod". It does:
+//
+//   information_schema.columns  → public.notifications.metadata, jsonb
+//   information_schema.column_privileges → `authenticated` holds SELECT on
+//                                 all 16 columns, metadata included
+//   27 live rows with related_type='form_instance'; every one written since
+//   2026-10-28 carries metadata.transaction_id, UUID-shaped
+//
+// Measured against the production database, not inferred. Vault has been
+// writing the column all along — its signature-lifecycle dedup ledger reads
+// `.contains("metadata", ...)`, so if the column were absent that feature
+// could never have worked.
+//
+// 🛑 THE BOUNDARY IS KEPT, AIMED AT WHAT IT WAS REALLY PROTECTING. Selecting a
+// column that does not exist makes PostgREST 400 the WHOLE list, so the
+// notifications page goes blank — one bad name costs every row. That risk is
+// real and unchanged. So the guard now asserts the select and the row type
+// agree, which is checkable here, instead of banning one column name by
+// hearsay.
 describe("HOTFIX.1 — boundary checks", () => {
-  it("NotificationRow type has NO metadata field (column doesn't exist in prod)", () => {
-    // Type-level check: the row constructor in this test file doesn't
-    // assign `metadata`, and the source file's interface should not
-    // declare it. The build itself enforces this; this test is the
-    // belt-and-suspenders documentation.
-    const sample = n({});
-    expect("metadata" in (sample as any)).toBe(false);
+  it("🔑 the select and NotificationRow agree — a column in one is in the other", async () => {
+    const fs = await import("fs");
+    const path = await import("path");
+    const src = fs.readFileSync(
+      path.join(process.cwd(), "src/portal/notifications/notifications-helpers.ts"),
+      "utf-8"
+    );
+    const iface = src.match(/export interface NotificationRow \{([\s\S]*?)\n\}/)![1];
+    const declared = new Set(
+      [...iface.matchAll(/^\s{2}(\w+)\??:/gm)].map((m) => m[1])
+    );
+
+    const page = fs.readFileSync(
+      path.join(process.cwd(), "app/(portal)/notifications/page.tsx"),
+      "utf-8"
+    );
+    const cols = page.match(/select\s*=\s*\n?\s*["']([^"']+)["']/)![1].split(",");
+
+    // Every selected column is a field the code knows about. A typo'd column
+    // name 400s the entire list, so this is the assertion that matters.
+    for (const c of cols) expect(declared.has(c.trim())).toBe(true);
+    // And the fields the deep link depends on are actually selected.
+    for (const c of ["action_url", "related_type", "related_id", "metadata"]) {
+      expect(cols.map((x) => x.trim())).toContain(c);
+    }
   });
 
-  it("page's select uses real columns only (no 'metadata')", async () => {
+  it("page's select names the columns the deep link needs", async () => {
     const fs = await import("fs");
     const path = await import("path");
     const src = fs.readFileSync(
@@ -276,7 +316,7 @@ describe("HOTFIX.1 — boundary checks", () => {
     const selectMatch = src.match(/select\s*=\s*["']([^"']+)["']/);
     expect(selectMatch).not.toBeNull();
     const cols = selectMatch![1];
-    expect(cols.includes("metadata")).toBe(false);
+    expect(cols).toContain("metadata");
     // Must reference at least the columns we now depend on.
     expect(cols).toContain("action_url");
     expect(cols).toContain("related_type");
@@ -376,3 +416,104 @@ describe('linkTargetFor — CRM follow-up rows', () => {
     expect(linkTargetFor(row({ related_type: null, action_url: '//evil.example' }))).toBeNull()
   })
 })
+
+// ============================================================================
+// AGENT-SIGN-NOTIFY-1 · a contract signature notice must be CLICKABLE
+// ============================================================================
+// Vault PR #2198 widened the signature-lifecycle notifier from ERL-14 plus the
+// broker-only acquisition line to every contract type, with the assigned agent
+// as the primary audience. Those rows carry `related_type: 'form_instance'` and
+// an `action_url` of `/paperwork/review?contract=<id>` — a VAULT broker route.
+//
+// 🛑 SO THEY RENDERED WITH NO LINK AT ALL: `form_instance` matched no branch,
+// `isSafeInternalUrl` correctly refused the Vault route, and `linkTargetFor`
+// returned null. An agent got a bell saying their listing agreement was signed
+// and no way to reach it.
+// ============================================================================
+
+describe("[FIL] a contract signature notice links to the transaction", () => {
+  const TXN = "3fbb0fac-796f-4e93-ba87-e399b55a3abf";
+  const FI = "35ffc269-4240-400f-9a94-efdde2063094";
+
+  const row = (over: Record<string, unknown> = {}) =>
+    ({
+      id: "n-1",
+      user_id: "u-1",
+      title: "Fully executed",
+      body: "The listing agreement at 12 Palm Ct is fully executed.",
+      type: "admin_alert",
+      read_at: null,
+      created_at: "2026-11-28T12:00:00Z",
+      // The Vault broker route, verbatim.
+      action_url: `/paperwork/review?contract=${FI}`,
+      related_type: "form_instance",
+      related_id: FI,
+      metadata: { transaction_id: TXN, erl_event: "erl_document_executed" },
+      ...over,
+    }) as Parameters<typeof linkTargetFor>[0];
+
+  it("[FIL-1] 🔑 it links to the transaction workspace", () => {
+    expect(linkTargetFor(row())).toBe(`/workspace/${TXN}`);
+  });
+
+  it("[FIL-2] 🛑 NOT to the form instance, which has no route here", () => {
+    expect(linkTargetFor(row())).not.toContain(FI);
+  });
+
+  it("[FIL-3] 🛑 and NOT to Vault's broker review queue", () => {
+    // The producer's URL is never trusted — one row, two apps, two route
+    // spaces. `/paperwork/review` would 404 here even if it were followed.
+    expect(linkTargetFor(row())).not.toContain("/paperwork/review");
+  });
+
+  it("[FIL-4] every new lifecycle event links the same way", () => {
+    for (const e of [
+      "erl_recipient_signed",
+      "erl_signing_completed",
+      "erl_document_executed",
+      "erl_delivery_failed",
+      "erl_signing_declined",
+      "erl_signing_voided",
+    ]) {
+      // jest's expect() takes no message argument — a second arg throws
+      // rather than annotating, which is how FIL-4/5/6 first "failed".
+      expect({ e, to: linkTargetFor(row({ metadata: { transaction_id: TXN, erl_event: e } })) })
+        .toEqual({ e, to: `/workspace/${TXN}` });
+    }
+  });
+
+  it("[FIL-5] 🛑 a missing or junk transaction id links NOWHERE, not somewhere invented", () => {
+    for (const m of [
+      undefined,
+      null,
+      {},
+      { transaction_id: null },
+      { transaction_id: "" },
+      { transaction_id: "not-a-uuid" },
+      { transaction_id: 42 },
+    ]) {
+      expect({ m, to: linkTargetFor(row({ metadata: m })) }).toEqual({ m, to: null });
+    }
+  });
+
+  it("[FIL-6] 🛑 metadata cannot be used to inject a redirect", () => {
+    // The branch builds the path itself from a UUID-matched id, so a hostile
+    // metadata value cannot become the destination.
+    for (const bad of [
+      "//evil.com",
+      "https://evil.com",
+      "../../admin",
+      "/workspace/x?next=https://evil.com",
+    ]) {
+      expect({ bad, to: linkTargetFor(row({ metadata: { transaction_id: bad } })) })
+        .toEqual({ bad, to: null });
+    }
+  });
+
+  it("[FIL-7] a transaction-typed row is unaffected", () => {
+    // The pre-existing branch still wins and still reads related_id.
+    expect(
+      linkTargetFor(row({ related_type: "transaction", related_id: TXN })),
+    ).toBe(`/workspace/${TXN}`);
+  });
+});
