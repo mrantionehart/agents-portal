@@ -90,6 +90,23 @@ describe('Training Hub card + final page show certification status', () => {
     expect(screen.getByText(/required compliance question was answered incorrectly/)).toBeInTheDocument()
   })
 
+  it('critical-fail SUMMARY line: Vault\'s corrected wording is shown, never "below the 85% pass mark" (live-test defect 4)', async () => {
+    // Exact string Vault's describeGate returns since hartfelt-vault#2216 for one
+    // 98% attempt that missed a compliance-critical question.
+    const vaultSummary =
+      '26 of 26 module quizzes passed; comprehensive final not passed after 1 attempt: the best score (98%) met the 85% mark, ' +
+      'but a required compliance question was answered incorrectly, which fails the exam regardless of score.'
+    // The result screen shows the summary from the GET the page re-reads after submitting.
+    getBody = { ...base, summary: vaultSummary }
+    postBody = { kind: 'graded', pass_score: 85, result: { scorePercent: 98, passed: false } }
+    render(<FinalExamPage />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'A' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit final exam' }))
+    expect(await screen.findByText(/Not passed — 98%/)).toBeInTheDocument()
+    expect(screen.getByText(vaultSummary)).toBeInTheDocument()
+    expect(screen.queryByText(/below the 85% pass mark/)).toBeNull()
+  })
+
   it('out of attempts: told to speak to the Broker of Record; no paper', async () => {
     getBody = { ...base, eligibility: { ...base.eligibility, attemptsUsed: 3, attemptsRemaining: 0, mayAttempt: false, needsBrokerGrant: true }, final_exam: { attempted: true, bestScore: 80, passed: false, attemptCount: 3 } }
     render(<FinalExamPage />)
