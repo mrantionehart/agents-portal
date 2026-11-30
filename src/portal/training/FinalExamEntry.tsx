@@ -14,7 +14,10 @@ interface Standing {
   pass_score: number
   required_modules: number
   passed_modules: number
-  final_exam: { attempted: boolean; bestScore: number | null; passed: boolean }
+  // qualifyingScore = the PASSING attempt's score (Vault ≥ #2216). bestScore can
+  // be a failed attempt (98% with a missed compliance question), so a pass is
+  // never reported from it unless an older Vault omits qualifyingScore.
+  final_exam: { attempted: boolean; bestScore: number | null; passed: boolean; qualifyingScore?: number | null }
   certification?: Certification
 }
 
@@ -38,7 +41,7 @@ export function FinalExamEntry() {
   if (!s) return null
 
   const body = s.final_exam.passed
-    ? `Passed at ${s.final_exam.bestScore}%.`
+    ? `Passed at ${s.final_exam.qualifyingScore ?? s.final_exam.bestScore}%.`
     : s.unlocked
     ? `Unlocked — ${s.pass_score}% to pass.${
         s.final_exam.attempted ? ` Previous best ${s.final_exam.bestScore}%.` : ''

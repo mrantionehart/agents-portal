@@ -45,6 +45,22 @@ describe('Training Hub card + final page show certification status', () => {
     expect(await screen.findByText(/Awaiting your Broker of Record’s approval to certify/)).toBeInTheDocument()
   })
 
+  it('a pass is reported at the QUALIFYING attempt score, not a higher failed one (live-test defect 3)', async () => {
+    getBody = {
+      ...passed,
+      eligibility: { ...passed.eligibility, attemptsUsed: 4 },
+      final_exam: { attempted: true, bestScore: 98, qualifyingScore: 85, passed: true, attemptCount: 4 },
+      certification: { status: 'certified', certified_at: '2026-11-30T20:56:11Z', changes_requested: null },
+    }
+    render(<FinalExamEntry />)
+    expect(await screen.findByText('Passed at 85%.')).toBeInTheDocument()
+    expect(screen.queryByText('Passed at 98%.')).toBeNull()
+    render(<FinalExamPage />)
+    const note = (await screen.findByText('Already passed')).parentElement as HTMLElement
+    expect(note).toHaveTextContent('Already passed at 85%.')
+    expect(note).not.toHaveTextContent('98%')
+  })
+
   it('changes requested shows the broker’s note', async () => {
     getBody = { ...passed, certification: { status: 'changes_requested', certified_at: null, changes_requested: { at: '2026-11-12T10:00:00Z', note: 'Re-review the disclosure module.' } } }
     render(<FinalExamEntry />)

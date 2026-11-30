@@ -37,7 +37,8 @@ interface ExamState {
   required_modules: number
   passed_modules: number
   missing_modules: MissingModule[]
-  final_exam: { attempted: boolean; bestScore: number | null; passed: boolean; attemptCount: number }
+  // qualifyingScore: the passing attempt's score (Vault ≥ #2216); bestScore may be a failed attempt.
+  final_exam: { attempted: boolean; bestScore: number | null; passed: boolean; attemptCount: number; qualifyingScore?: number | null }
   hartfelt_ready_complete: boolean
   summary: string
   certification?: Certification
@@ -181,7 +182,7 @@ export default function FinalExamPage() {
     return (
       <Shell>
         <Note tone="ok">
-          <strong>Already passed</strong> at {state.final_exam.bestScore}%.{' '}
+          <strong>Already passed</strong> at {state.final_exam.qualifyingScore ?? state.final_exam.bestScore}%.{' '}
           {certificationMessage(state.certification) ?? 'Your broker completes the certification.'}
         </Note>
         <Link href="/training" className="text-sm text-[#C9A84C] underline">Back to Training</Link>
