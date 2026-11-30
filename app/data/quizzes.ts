@@ -563,6 +563,10 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
   // ═══════════════════════════════════════════
   // VOLUME 1 — Module 14: Fair Housing & Disclosure (D6)
   // Text approved in the counsel-cleared Attorney Review Package v5 (2026-11-13).
+  // E1–E3 (Broker of Record approval 2026-11-30): Q5, Q6 and Q9 correct-option
+  // text tightened to the statutes' own wording (§760.27; 42 U.S.C. 3607(b)(2);
+  // 40 CFR 745.110/.113). Keys, positions and pass mark unchanged. Release is
+  // conditional on documented counsel re-clearance (BA-9a).
   // Answer positions reshuffled per BA-6; question and option text unchanged.
   // Pass: 10 of 12 (round(10/12*100)=83 >= 80; 9/12=75 fails).
   // INERT until the training_modules row V1 M14 exists (staged, not applied).
@@ -623,7 +627,7 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
           { id: 'a', text: 'Refuse; the listing says no pets' },
           { id: 'b', text: 'Allow it only with a pet deposit' },
           { id: 'c', text: 'Ask the applicant to name their diagnosis before deciding' },
-          { id: 'd', text: 'Treat it as a reasonable-accommodation request: if the disability or the need for the animal is not readily apparent, reliable supporting information may be requested, but not the diagnosis, and no pet fee or deposit may be charged for an approved animal' },
+          { id: 'd', text: 'Treat it as a reasonable-accommodation request: if the disability or the need for the animal is not readily apparent, reliable supporting information may be requested, but not the diagnosis or severity of the disability, and no extra charge may be required for the animal' },
         ],
         correct: 'd',
       },
@@ -631,7 +635,7 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
         id: 'v1m14q6',
         question: 'When may a community lawfully limit residency based on familial status?',
         options: [
-          { id: 'a', text: 'Only when it qualifies as housing for older persons (55+ or 62+) under federal law' },
+          { id: 'a', text: 'Only when it qualifies as housing for older persons under federal law (a HUD-designated elderly program, 62+, or 55+ meeting the 80% occupancy and policy requirements)' },
           { id: 'b', text: 'Whenever the HOA votes for it' },
           { id: 'c', text: 'When the seller prefers a quiet buyer' },
           { id: 'd', text: 'Never, under any circumstances' },
@@ -664,7 +668,7 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
         id: 'v1m14q9',
         question: 'The seller of a 1972 home says to skip "the lead paperwork." What do you do?',
         options: [
-          { id: 'a', text: 'Ensure the federal lead disclosure is completed before the buyer is bound: known lead hazards disclosed, the EPA pamphlet given, the Lead Warning Statement in the contract, and a 10-day inspection opportunity unless waived' },
+          { id: 'a', text: 'Ensure the federal lead disclosure is completed before the buyer is bound: known lead-based paint and hazards disclosed, the EPA pamphlet given, the Lead Warning Statement attached to the contract, and a 10-day inspection opportunity unless waived in writing' },
           { id: 'b', text: 'Skip it; it is optional for homes over 50 years old' },
           { id: 'c', text: 'Order a mold inspection instead' },
           { id: 'd', text: 'Mention it verbally at closing' },
