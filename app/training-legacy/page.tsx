@@ -419,8 +419,10 @@ export default function TrainingPage() {
 
       {/* Header */}
       <header className="bg-[#0a0a0f] border-b border-[#1a1a2e]">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-4">
+        {/* Wraps on a phone: unwrapped, the ES toggle and Sign Out were cut off
+            at 390px and the whole page scrolled sideways. */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap justify-between items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {isGated ? (
               <span className="text-gray-400 font-medium">Portal locked until training complete</span>
             ) : (
@@ -428,7 +430,7 @@ export default function TrainingPage() {
                 ← Dashboard
               </Link>
             )}
-            <h1 className="text-2xl font-bold text-white">HartFelt Ready Training</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-white">HartFelt Ready Training</h1>
           </div>
           <div className="flex items-center gap-3">
             {/* Language toggle */}
