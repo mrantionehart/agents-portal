@@ -17,10 +17,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { RESOURCE_CATALOG, SCRIPT_CATALOG } from "./catalogs";
 import {
+  applyGradedCompletion,
   deriveModuleProgress,
   modulesToHubItems,
   pickContinueWatching,
 } from "./helpers";
+import type { QuizEvidenceRow } from "@/lib/training/evidence";
 import type {
   HubItem,
   CtmModuleLink,
@@ -57,7 +59,7 @@ export async function loadTrainingHub(input: {
   const resources = [...RESOURCE_CATALOG];
 
   try {
-    const [modulesRes, videosRes, progressRes] = await Promise.all([
+    const [modulesRes, videosRes, progressRes, passesRes] = await Promise.all([
       supabase
         .from("training_modules")
         .select("id, volume, module_num, title_en, sort_order")
@@ -74,6 +76,15 @@ export async function loadTrainingHub(input: {
         .from("training_video_progress")
         .select("video_id, watched_seconds, completed")
         .eq("user_id", callerId),
+      // HR-PROGRESS-INTEGRITY — the learner's PASSED, gate-valid module quizzes
+      // (server- or database-graded; own-row SELECT policy).
+      supabase
+        .from("training_quiz_results")
+        .select("volume, module_num, passed, certification_id, quiz_id")
+        .eq("user_id", callerId)
+        .eq("passed", true)
+        .is("certification_id", null)
+        .is("quiz_id", null),
     ]);
 
     const allModules = (modulesRes.data ?? []) as TrainingModuleRow[];
@@ -90,7 +101,11 @@ export async function loadTrainingHub(input: {
     const videos = (videosRes.data ?? []) as TrainingVideoRow[];
     const progressRows = (progressRes.data ?? []) as TrainingVideoProgressRow[];
 
-    const moduleProgress = deriveModuleProgress(videos, progressRows);
+    const moduleProgress = applyGradedCompletion(
+      deriveModuleProgress(videos, progressRows),
+      modules,
+      (passesRes?.data ?? []) as QuizEvidenceRow[],
+    );
     // The Ring leads the Training tab as a permanent practice destination,
     // ahead of the DB-driven video modules.
     const training = [RING_HUB_ITEM, ...modulesToHubItems(modules, moduleProgress)];

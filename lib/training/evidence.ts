@@ -46,3 +46,20 @@ export function verifiedCertificationDate(
   if (isQaUser === true) return null
   return pipeline?.hartfelt_ready_verified_at ?? null
 }
+
+/**
+ * HR-PROGRESS-INTEGRITY — completed modules for a volume, for unlocking and
+ * progress display. A module that HAS a quiz counts only with a passed graded
+ * quiz row; the learner-written `completed_modules` list is honoured solely for
+ * modules with no quiz (there is nothing to grade). Ascending, de-duplicated.
+ */
+export function completedModulesFromEvidence(
+  volume: number,
+  passes: readonly QuizEvidenceRow[] | null | undefined,
+  reported: readonly number[] | null | undefined,
+  hasQuiz: (moduleNum: number) => boolean,
+): number[] {
+  const out = new Set<number>(passedModulesForVolume(passes, volume))
+  for (const m of reported ?? []) if (!hasQuiz(m)) out.add(m)
+  return [...out].sort((a, b) => a - b)
+}

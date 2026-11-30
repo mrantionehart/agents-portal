@@ -6,6 +6,7 @@
 // fetch.
 // ============================================================================
 
+import { passedModulesForVolume, type QuizEvidenceRow } from "@/lib/training/evidence";
 import type {
   ContinueWatching,
   HubItem,
@@ -55,6 +56,29 @@ export function deriveModuleProgress(
       progress_pct: pct,
       completed: total > 0 && completed >= total,
     });
+  }
+  return out;
+}
+
+/**
+ * HR-PROGRESS-INTEGRITY — for HartFelt Ready curriculum modules (Volumes 1-3),
+ * "completed" is a PASSED graded module quiz, never the learner's player
+ * reporting every video watched (training_video_progress is client-written).
+ * progress_pct stays the video-watching indicator. Other programs (V4, CTM)
+ * are untouched here — they carry their own server state.
+ */
+export function applyGradedCompletion(
+  progress: Map<string, ModuleProgress>,
+  modules: readonly TrainingModuleRow[],
+  passes: readonly QuizEvidenceRow[],
+): Map<string, ModuleProgress> {
+  const out = new Map(progress);
+  for (const m of modules) {
+    if (m.volume !== 1 && m.volume !== 2 && m.volume !== 3) continue;
+    const passed = passedModulesForVolume(passes, m.volume).includes(m.module_num as number);
+    const cur = out.get(m.id);
+    if (cur) out.set(m.id, { ...cur, completed: passed });
+    else if (passed) out.set(m.id, { module_id: m.id, total_videos: 0, completed_videos: 0, progress_pct: 100, completed: true } as ModuleProgress);
   }
   return out;
 }
