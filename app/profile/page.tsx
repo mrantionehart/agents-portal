@@ -8,6 +8,8 @@ import { supabase, authFetch } from '@/lib/supabase'
 import ProfileBirthdaySection from '@/src/portal/profile/ProfileBirthdaySection'
 import MarketingProfileSection from '@/src/portal/marketing-profile/MarketingProfileSection'
 import MembershipsSection from '@/src/portal/profile/MembershipsSection'
+import LicenseDetails from '@/src/portal/profile/LicenseDetails'
+import { isLicenseRegistryMatched } from '@/lib/licensing/license-fields'
 
 interface Profile {
   id: string
@@ -17,6 +19,9 @@ interface Profile {
   bio?: string
   avatar_url?: string
   license_number?: string
+  license_state?: string | null
+  license_status?: string | null
+  license_expiration_date?: string | null
   role: string
 }
 
@@ -83,7 +88,13 @@ export default function ProfilePage() {
       const res = await authFetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        // LICENSE-READONLY-1 — a registry-verified licence number is not this
+        // form's to send; /api/profile would refuse a change with 409.
+        body: JSON.stringify(
+          isLicenseRegistryMatched(profile?.license_status)
+            ? { full_name: form.full_name, phone: form.phone, bio: form.bio }
+            : form,
+        ),
       })
       const json = await res.json().catch(() => null)
 
@@ -170,16 +181,11 @@ export default function ProfilePage() {
                 />
               </div>
               {profile?.role !== 'office_manager' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1.5">License Number</label>
-                <input
-                  type="text"
-                  value={form.license_number}
-                  onChange={e => setForm(f => ({ ...f, license_number: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f]/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-[#C9A84C]/50 transition"
-                  placeholder="RE license #"
-                />
-              </div>
+              <LicenseDetails
+                profile={profile}
+                value={form.license_number}
+                onChange={v => setForm(f => ({ ...f, license_number: v }))}
+              />
               )}
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1.5">Bio</label>

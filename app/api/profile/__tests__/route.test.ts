@@ -27,8 +27,16 @@ const ra = requireAuth as jest.Mock;
 const uc = userClient as jest.Mock;
 
 /** Records what was sent to `.update()` and what filter was applied. */
-function makeClient(result: { data?: any[]; error?: any }) {
-  const calls: { table?: string; updates?: any; eqField?: string; eqValue?: string } = {};
+function makeClient(
+  result: { data?: any[]; error?: any },
+  // LICENSE-READONLY-1 — the caller's own stored licence, read before a
+  // license_number change is accepted.
+  current: { license_number: string | null; license_status: string | null } | null = {
+    license_number: null,
+    license_status: "missing",
+  },
+) {
+  const calls: { table?: string; updates?: any; eqField?: string; eqValue?: string; reads: string[] } = { reads: [] };
   const chain: any = {
     update(updates: any) {
       calls.updates = updates;
@@ -39,7 +47,16 @@ function makeClient(result: { data?: any[]; error?: any }) {
       calls.eqValue = value;
       return chain;
     },
-    select() {
+    select(cols?: string) {
+      if (calls.updates === undefined) {
+        // A read (no update issued yet): .select(cols).eq('id', ...).maybeSingle()
+        calls.reads.push(cols ?? "*");
+        return {
+          eq: (field: string, value: string) => ({
+            maybeSingle: async () => ({ data: field === "id" && value === "agent-1" ? current : null, error: null }),
+          }),
+        };
+      }
       return Promise.resolve({ data: result.data ?? null, error: result.error ?? null });
     },
   };
@@ -205,5 +222,66 @@ describe("truthful persistence result", () => {
     uc.mockReturnValue(client);
     await PATCH(req({ bio: "   " }));
     expect(calls.updates.bio).toBeNull();
+  });
+});
+
+// ============================================================================
+// LICENSE-READONLY-1 — the licence number is the state registry's once matched
+// ============================================================================
+describe("licence number", () => {
+  it("· an unverified agent may enter their licence number (onboarding)", async () => {
+    const { calls, client } = makeClient({ data: [OK_ROW] }, { license_number: null, license_status: "missing" });
+    uc.mockReturnValue(client);
+    const res = await PATCH(req({ full_name: "QA Tester", license_number: " SL1234567 " }));
+    expect(res.status).toBe(200);
+    expect(calls.updates.license_number).toBe("SL1234567");
+  });
+
+  it("· a registry-verified number cannot be changed: 409 license_locked and NOTHING is written", async () => {
+    for (const status of ["verified_active", "expiring_soon", "expired", "inactive", "suspended", "manual_verified", "active"]) {
+      const { calls, client } = makeClient({ data: [OK_ROW] }, { license_number: "SL1234567", license_status: status });
+      uc.mockReturnValue(client);
+      const res = await PATCH(req({ full_name: "QA Tester", license_number: "SL7654321" }));
+      expect(res.status).toBe(409);
+      const json = await res.json();
+      expect(json.code).toBe("license_locked");
+      expect(json.error).toMatch(/Report a discrepancy/);
+      expect(calls.updates).toBeUndefined();
+    }
+  });
+
+  it("· re-sending the stored number (case/space only) is dropped, the rest saves", async () => {
+    const { calls, client } = makeClient({ data: [OK_ROW] }, { license_number: "SL1234567", license_status: "verified_active" });
+    uc.mockReturnValue(client);
+    const res = await PATCH(req({ full_name: "QA Tester", license_number: "sl 1234567" }));
+    expect(res.status).toBe(200);
+    expect(Object.keys(calls.updates).sort()).toEqual(["full_name", "updated_at"]);
+  });
+
+  it("· registry verdict fields are never written through this endpoint", async () => {
+    const { calls, client } = makeClient({ data: [OK_ROW] });
+    uc.mockReturnValue(client);
+    await PATCH(
+      req({
+        phone: "(201) 555-0100",
+        license_status: "verified_active",
+        license_expiration_date: "2099-12-31",
+        license_verified_at: "2026-12-01T00:00:00Z",
+        license_verification_data: {},
+        license_state: "NJ",
+        ce_hours_completed: 14,
+        ce_renewal_date: "2099-12-31",
+      }),
+    );
+    expect(Object.keys(calls.updates).sort()).toEqual(["phone", "updated_at"]);
+    expect(calls.reads).toEqual([]);
+  });
+
+  it("· if the stored licence cannot be read, nothing is written", async () => {
+    const { calls, client } = makeClient({ data: [OK_ROW] }, null);
+    uc.mockReturnValue(client);
+    const res = await PATCH(req({ full_name: "QA Tester", license_number: "SL7654321" }));
+    expect(res.status).toBe(500);
+    expect(calls.updates).toBeUndefined();
   });
 });

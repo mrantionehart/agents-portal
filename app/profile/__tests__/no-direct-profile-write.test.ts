@@ -61,8 +61,12 @@ describe("profile page write path", () => {
   });
 
   it("10 · still renders the profile fields it rendered before", () => {
-    for (const label of ["Full Name", "Phone", "License Number", "Bio"]) {
+    for (const label of ["Full Name", "Phone", "Bio"]) {
       expect(code).toContain(label);
     }
+    // LICENSE-READONLY-1 — the licence field moved into <LicenseDetails> (read-only
+    // once registry-verified); it is mounted and proven in LicenseDetails.test.tsx.
+    expect(code).toContain("<LicenseDetails");
+    expect(readFileSync(join(process.cwd(), "src/portal/profile/LicenseDetails.tsx"), "utf8")).toContain("License Number");
   });
 });

@@ -33,6 +33,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, userClient } from '@/lib/security'
+import { isLicenseRegistryMatched, sameLicenseNumber } from '@/lib/licensing/license-fields'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -112,9 +113,53 @@ export async function PATCH(request: NextRequest) {
     )
   }
 
-  updates.updated_at = new Date().toISOString()
-
   const supabase = userClient(request)
+
+  // ── LICENSE-READONLY-1 — the licence number belongs to the state registry ──
+  // The daily registry sweep looks the licence up BY this number, so once the
+  // registry has matched it, changing it would change whose licence is
+  // verified. Before a match (nothing on file, a typo the registry could not
+  // find) the agent may enter it — that is onboarding. Re-sending the stored
+  // value is not a change and is simply dropped. A wrong verified licence is
+  // reported to the Broker of Record (Vault /api/license/discrepancy), never
+  // edited here. The database enforces the same rule once the staged Vault
+  // migration 20261201231312 is applied; this check makes it hold before that.
+  if ('license_number' in updates) {
+    const { data: current, error: readError } = await supabase
+      .from('profiles')
+      .select('license_number, license_status')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (readError || !current) {
+      console.error('[api/profile] licence read failed', { userId: user.id, code: readError?.code })
+      return NextResponse.json(
+        { error: 'Could not save your profile.', code: 'database_error' },
+        { status: 500 },
+      )
+    }
+    if (sameLicenseNumber(updates.license_number, current.license_number)) {
+      delete updates.license_number
+    } else if (isLicenseRegistryMatched(current.license_status)) {
+      return NextResponse.json(
+        {
+          error:
+            'Your licence number has been verified against the state registry and cannot be changed here. If it looks wrong, use "Report a discrepancy" so your Broker of Record can review it.',
+          code: 'license_locked',
+          field: 'license_number',
+        },
+        { status: 409 },
+      )
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json(
+      { error: 'No editable fields supplied.', code: 'no_editable_fields' },
+      { status: 400 },
+    )
+  }
+
+  updates.updated_at = new Date().toISOString()
 
   // ── The persistence check that the old code lacked ───────────────────────
   // `.select()` asks PostgREST to return the updated representation. A filtered
