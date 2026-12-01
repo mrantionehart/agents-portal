@@ -565,8 +565,11 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
   // Text approved in the counsel-cleared Attorney Review Package v5 (2026-11-13).
   // E1–E3 (Broker of Record approval 2026-11-30): Q5, Q6 and Q9 correct-option
   // text tightened to the statutes' own wording (§760.27; 42 U.S.C. 3607(b)(2);
-  // 40 CFR 745.110/.113). Keys, positions and pass mark unchanged. Release is
-  // conditional on documented counsel re-clearance (BA-9a).
+  // 40 CFR 745.110/.113). Keys, positions and pass mark unchanged. Released on
+  // the Broker of Record's decision (BA-9a); Broker of Record approval, not attorney clearance.
+  // D6 final refinements (Broker of Record, 2026-11-30): Q6 adds Florida law and the
+  // age-verification prong (42 U.S.C. 3607(b)(2); s.760.29(4)); Q9 adds the records duty
+  // and the agreed-in-writing period (40 CFR 745.107(a)(4), 745.110(a)). Keys unchanged.
   // Answer positions reshuffled per BA-6; question and option text unchanged.
   // Pass: 10 of 12 (round(10/12*100)=83 >= 80; 9/12=75 fails).
   // INERT until the training_modules row V1 M14 exists (staged, not applied).
@@ -635,7 +638,7 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
         id: 'v1m14q6',
         question: 'When may a community lawfully limit residency based on familial status?',
         options: [
-          { id: 'a', text: 'Only when it qualifies as housing for older persons under federal law (a HUD-designated elderly program, 62+, or 55+ meeting the 80% occupancy and policy requirements)' },
+          { id: 'a', text: 'Only when it qualifies as housing for older persons under federal and Florida law (a government program designated for elderly persons, housing solely occupied by persons 62+, or 55+ housing meeting the 80% occupancy, published-policy and age-verification requirements)' },
           { id: 'b', text: 'Whenever the HOA votes for it' },
           { id: 'c', text: 'When the seller prefers a quiet buyer' },
           { id: 'd', text: 'Never, under any circumstances' },
@@ -668,7 +671,7 @@ export const MODULE_QUIZZES: Record<string, Quiz> = {
         id: 'v1m14q9',
         question: 'The seller of a 1972 home says to skip "the lead paperwork." What do you do?',
         options: [
-          { id: 'a', text: 'Ensure the federal lead disclosure is completed before the buyer is bound: known lead-based paint and hazards disclosed, the EPA pamphlet given, the Lead Warning Statement attached to the contract, and a 10-day inspection opportunity unless waived in writing' },
+          { id: 'a', text: 'Ensure the federal lead disclosure is completed before the buyer is bound: known lead-based paint and hazards disclosed, available records provided, the EPA pamphlet given, the Lead Warning Statement in an attachment to the contract, and a 10-day inspection opportunity (or another period agreed in writing) unless the buyer waives it in writing' },
           { id: 'b', text: 'Skip it; it is optional for homes over 50 years old' },
           { id: 'c', text: 'Order a mold inspection instead' },
           { id: 'd', text: 'Mention it verbally at closing' },
