@@ -45,6 +45,11 @@ import ConnectedAccountsCard from "@/src/portal/settings/ConnectedAccountsCard";
 import CommissionPayoutsCard from "@/src/portal/settings/CommissionPayoutsCard";
 import ContactSupport from "@/src/portal/support/ContactSupport";
 
+/** Vault accepts CE submissions from these roles only (CE_AGENT_ROLES). */
+function isCeAgentRole(role: string | null): boolean {
+  return role === "agent" || role === "new_agent";
+}
+
 export default async function SettingsHubPage() {
   const cookieStore = await cookies();
   const supabase = createServerClient(
@@ -104,6 +109,18 @@ export default async function SettingsHubPage() {
             <CardLink href="/profile" label="Manage your agent profile" />
           </Card>
         </div>
+
+        {/* ── AGENT-CE-1 · Continuing Education (agents only) ────── */}
+        {result.kind === "ok" && isCeAgentRole(result.profile.role) && (
+          <div data-testid="settings-ce-card">
+            <Card title="Continuing Education" icon={GraduationCap} description="Report completed CE and post-licensing hours and see what your Broker of Record has verified.">
+              <p className="text-xs text-[#71717A]">
+                Hours you report count only after your Broker of Record verifies them.
+              </p>
+              <CardLink href="/settings/continuing-education" label="Open continuing education" />
+            </Card>
+          </div>
+        )}
 
         {/* ── 2. Business Card ───────────────────────────────────── */}
         <Card title="Business Card" icon={IdCard} description="Your public-facing business card — branding, links, and contact details prospects see when you share your card.">
