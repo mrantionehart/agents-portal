@@ -113,6 +113,8 @@ describe("R7 boundary lint — read-only, no writes, no new APIs", () => {
       "/notifications",
       "/training",
       "/training?tab=resources",
+      // AGENT-CE-1 — the agent's CE page (exists: app/(portal)/settings/continuing-education).
+      "/settings/continuing-education",
       /^mailto:/,
     ]);
     for (const h of hrefs) {
