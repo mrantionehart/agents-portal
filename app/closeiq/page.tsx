@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '../providers'
 import Link from 'next/link'
+import CommissionPreviewCard from '@/components/closeiq/CommissionPreviewCard'
+import type { CommissionPreview } from '@/lib/closeiq/commission-preview'
 // ─── Inline UI primitives (no external deps) ──────────────────────────────────
 const Card = ({ children, className = '', ...props }: any) => (
   <div className={`rounded-lg border border-[#1a1a2e] bg-[#0a0a0f] shadow-sm shadow-black/10 ${className}`} {...props}>{children}</div>
@@ -119,7 +121,6 @@ interface TimelineEvent {
 
 interface Preset { id: string; label: string; name?: string; description: string; defaults: Record<string, any>; config?: Record<string, any> }
 
-interface CommissionPreview { gross: number; brokerage_split: number; agent_net: number }
 
 const STATUS_BADGE: Record<OfferStatus, { label: string; variant: string }> = {
   draft: { label: 'Draft', variant: 'default' },
@@ -1011,9 +1012,10 @@ function NewOfferTab({ userId, onComplete }: { userId: string; onComplete: () =>
       const price = Number(terms.offer_price)
       try {
         const [commRes] = await Promise.all([
-          api('GET', `/api/closeiq?entity=commission&price=${price}&split=80`).catch(() => null),
+          api('GET', `/api/closeiq?entity=commission&price=${price}`).catch(() => null),
         ])
-        if (commRes) setCommission(commRes.commission || commRes.data || { gross: price * 0.03, brokerage_split: price * 0.03 * 0.2, agent_net: price * 0.03 * 0.8 })
+        // The API's figures verbatim — no local fallback split. No response → no card.
+        setCommission(commRes && typeof commRes.agent_net === 'number' && commRes.terms_source ? commRes : null)
       } catch {}
 
       // Compute readiness score locally as fallback
@@ -1425,18 +1427,7 @@ function ReviewStep({ riskFlags, readinessScore, commission, coverLetter, onGene
       </div>
 
       {/* Commission Preview */}
-      {commission && (
-        <div className="border border-[#1a1a2e] rounded-xl p-4">
-          <p className="text-xs text-gray-400 font-medium mb-3">Commission Preview</p>
-          <div className="flex items-center gap-3">
-            <CommBox label="Gross Commission" value={fmt(commission.gross)} />
-            <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
-            <CommBox label="Brokerage Split" value={fmt(commission.brokerage_split)} sub="20%" />
-            <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
-            <CommBox label="Your Net" value={fmt(commission.agent_net)} highlight />
-          </div>
-        </div>
-      )}
+      {commission && <CommissionPreviewCard preview={commission} />}
 
       {/* Cover Letter */}
       <div className="border border-[#1a1a2e] rounded-xl p-4 space-y-3">
@@ -1764,16 +1755,6 @@ function ReadinessBadge({ score }: { score: number }) {
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${rc.bg} ${rc.text}`}>
       {score}%
     </span>
-  )
-}
-
-function CommBox({ label, value, sub, highlight }: { label: string; value: string; sub?: string; highlight?: boolean }) {
-  return (
-    <div className={`flex-1 text-center p-3 rounded-lg ${highlight ? 'bg-[#D4AF37]/10 border border-[#D4AF37]/30' : 'bg-[#050507]'}`}>
-      <p className="text-[10px] text-gray-400 uppercase tracking-wide">{label}</p>
-      <p className={`text-lg font-bold mt-0.5 ${highlight ? 'text-[#D4AF37]' : 'text-white'}`}>{value}</p>
-      {sub && <p className="text-[10px] text-gray-400">{sub}</p>}
-    </div>
   )
 }
 

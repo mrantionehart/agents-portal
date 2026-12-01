@@ -3,7 +3,9 @@
 // CRUD for buyers, offers, risk flags, approvals, and offer mode presets
 // ---------------------------------------------------------------------------
 import { NextRequest, NextResponse } from 'next/server'
-import { VAULT_BASE_URL } from '@/lib/vault-client'
+import { VAULT_BASE_URL, VAULT_API_URL } from '@/lib/vault-client'
+import { resolveAccessToken } from '@/lib/vault-forward'
+import { calcCommissionPreview, previewTermsFromVault, type PreviewTerms } from '@/lib/closeiq/commission-preview'
 import { requireAuth, userClient } from '@/lib/security'
 
 export const runtime = 'nodejs'
@@ -144,19 +146,25 @@ function scanOfferRisks(offer: any, buyer: any): RiskFlag[] {
 }
 
 // ---------------------------------------------------------------------------
-// Commission preview calculator
+// Commission preview — calculation lives in lib/closeiq/commission-preview.
+// Terms come from the SAME read the CompensationTerms card uses: Vault's
+// caller-scoped /agents/me/compensation (no id parameter), with the caller's
+// own token. Any failure → null → a labelled `unverified_estimate`, never a
+// default presented as the agent's terms.
 // ---------------------------------------------------------------------------
-function calcCommissionPreview(offerPrice: number, splitPct = 3, capRemaining?: number) {
-  const grossCommission = offerPrice * (splitPct / 100)
-  const brokerageSplit = grossCommission * 0.3 // 70/30 default
-  const agentNet = grossCommission - brokerageSplit
-  const afterCap = capRemaining !== undefined ? Math.min(brokerageSplit, capRemaining) : brokerageSplit
-  return {
-    offer_price: offerPrice,
-    commission_pct: splitPct,
-    gross_commission: Math.round(grossCommission * 100) / 100,
-    brokerage_split: Math.round(afterCap * 100) / 100,
-    agent_net: Math.round((grossCommission - afterCap) * 100) / 100,
+async function fetchPreviewTerms(request: NextRequest): Promise<PreviewTerms | null> {
+  try {
+    const token = await resolveAccessToken(request)
+    if (!token) return null
+    const res = await fetch(`${VAULT_API_URL}/agents/me/compensation`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    return previewTermsFromVault(await res.json().catch(() => null))
+  } catch (err) {
+    console.error('CloseIQ: compensation terms read failed:', err)
+    return null
   }
 }
 
@@ -235,9 +243,10 @@ export async function GET(request: NextRequest) {
 
       case 'commission': {
         const price = Number(searchParams.get('price') || 0)
-        const split = Number(searchParams.get('split') || 3)
-        const cap = searchParams.get('cap') ? Number(searchParams.get('cap')) : undefined
-        return NextResponse.json(calcCommissionPreview(price, split, cap))
+        const commissionPct = Number(searchParams.get('split') || 3)
+        const referralPct = searchParams.get('referral') ? Number(searchParams.get('referral')) : 0
+        const terms = await fetchPreviewTerms(request)
+        return NextResponse.json(calcCommissionPreview({ offerPrice: price, commissionPct, referralPct, terms }))
       }
 
       default:
@@ -358,7 +367,7 @@ export async function POST(request: NextRequest) {
         await db.from('offers').update({ risk_score: riskScore }).eq('id', newOffer.id)
 
         // Commission preview
-        const commission = calcCommissionPreview(newOffer.offer_price)
+        const commission = calcCommissionPreview({ offerPrice: Number(newOffer.offer_price), terms: await fetchPreviewTerms(request) })
 
         return NextResponse.json({
           offer: { ...newOffer, risk_score: riskScore },
