@@ -9,6 +9,7 @@ import ProfileBirthdaySection from '@/src/portal/profile/ProfileBirthdaySection'
 import MarketingProfileSection from '@/src/portal/marketing-profile/MarketingProfileSection'
 import MembershipsSection from '@/src/portal/profile/MembershipsSection'
 import LicenseDetails from '@/src/portal/profile/LicenseDetails'
+import LegalName from '@/src/portal/profile/LegalName'
 import { isLicenseRegistryMatched } from '@/lib/licensing/license-fields'
 
 interface Profile {
@@ -161,15 +162,19 @@ export default function ProfilePage() {
             {/* Form Fields */}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1.5">Full Name</label>
+                <label htmlFor="display-name" className="block text-sm font-medium text-gray-400 mb-1.5">Display Name</label>
                 <input
+                  id="display-name"
                   type="text"
                   value={form.full_name}
                   onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
                   className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f]/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-[#C9A84C]/50 transition"
-                  placeholder="Your full name"
+                  placeholder="Your name as shown in HartFelt"
                 />
+                <p className="mt-1 text-xs text-gray-500">How your name appears in HartFelt. Your legal name is below.</p>
               </div>
+              {/* LEGAL-IDENTITY-1 — read-only legal name + change request (Broker of Record review). */}
+              <LegalName />
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1.5">Phone</label>
                 <input
