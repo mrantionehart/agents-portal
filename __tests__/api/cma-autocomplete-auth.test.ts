@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 
-const guarded = jest.fn();
+const guarded = jest.fn<(...a: unknown[]) => Promise<unknown>>();
 jest.mock("@/lib/rentcast-quota", () => ({ guardedRentcastFetch: (...a: unknown[]) => guarded(...a) }));
 jest.mock("@/lib/security", () => ({ clientIp: () => "1.2.3.4", requireRateLimit: async () => ({ response: null }) }));
 const requireAuth = jest.fn<() => Promise<{ response: unknown; user?: unknown }>>();
