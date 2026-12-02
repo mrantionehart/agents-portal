@@ -3,16 +3,19 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, requireRateLimit } from "@/lib/security";
+import { requireAuth } from "@/lib/security/withAuth";
 import { guardedRentcastFetch } from "@/lib/rentcast-quota";
 
-// Intentionally-public endpoint — autocomplete is consumed from the
-// browser without an auth token. Rate limits below are the throttling
-// layer. Sprint 5D marker: declares CI-enforced public intent.
-export const PUBLIC_ROUTE = true;
+// RENTCAST-QUOTA-1 stabilization: this endpoint spends the SHARED RentCast allowance
+// (one key, 50 requests per period across Vault and the Agent Portal), so it now
+// requires a signed-in session (cookie or Bearer, via withAuth). The CMA form calls
+// it from the signed-in browser; anonymous traffic gets 401 and never reaches RentCast.
 
 const RENTCAST_KEY = process.env.RENTCAST_API_KEY || "";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req);
+  if (auth.response) return auth.response;
   try {
     const q = new URL(req.url).searchParams.get("q")?.trim() || "";
     if (q.length < 5) {

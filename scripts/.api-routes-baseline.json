@@ -22,7 +22,6 @@
     "app/api/closeiq/bundle/route.ts",
     "app/api/closeiq/contract/route.ts",
     "app/api/closeiq/templates/fields/route.ts",
-    "app/api/cma/autocomplete/route.ts",
     "app/api/cma/generate/route.ts",
     "app/api/compliance/checklist/route.ts",
     "app/api/compliance/notifications/route.ts",
