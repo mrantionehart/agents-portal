@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, requireRateLimit } from "@/lib/security";
+import { guardedRentcastFetch } from "@/lib/rentcast-quota";
 
 // Intentionally-public endpoint — autocomplete is consumed from the
 // browser without an auth token. Rate limits below are the throttling
@@ -49,9 +50,11 @@ export async function GET(req: NextRequest) {
     params.set("address", q);
     params.set("limit", "8");
 
-    const res = await fetch(`https://api.rentcast.io/v1/properties?${params.toString()}`, {
+    // RENTCAST-QUOTA-1: refused (nothing sent) when the shared allowance is used or the period is unverified.
+    const res = await guardedRentcastFetch("autocomplete", `https://api.rentcast.io/v1/properties?${params.toString()}`, {
       headers: { "X-Api-Key": RENTCAST_KEY },
     });
+    if (res === null) return NextResponse.json([]);
 
     if (!res.ok) {
       console.warn("[CMA Autocomplete] Rentcast returned", res.status);
