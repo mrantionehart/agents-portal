@@ -155,6 +155,24 @@ describe("field allowlist", () => {
     expect(Object.keys(calls.updates).sort()).toEqual(["phone", "updated_at"]);
   });
 
+  it("· LEGAL-IDENTITY-1: the legal name is never written here (only the Broker of Record review in Vault writes it)", async () => {
+    const { calls, client } = makeClient({ data: [OK_ROW] });
+    uc.mockReturnValue(client);
+    await PATCH(
+      req({
+        full_name: "Display Only",
+        legal_first_name: "Forged",
+        legal_middle_name: "X",
+        legal_last_name: "Name",
+        legal_name_suffix: "Jr",
+        legal_name_source: "broker_entered",
+        legal_name_set_at: "now",
+        legal_name_set_by: "someone",
+      }),
+    );
+    expect(Object.keys(calls.updates).sort()).toEqual(["full_name", "updated_at"]);
+  });
+
   it("· `location` is never sent — the column does not exist and broke every save", async () => {
     const { calls, client } = makeClient({ data: [OK_ROW] });
     uc.mockReturnValue(client);

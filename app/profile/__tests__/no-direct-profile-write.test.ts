@@ -61,7 +61,7 @@ describe("profile page write path", () => {
   });
 
   it("10 · still renders the profile fields it rendered before", () => {
-    for (const label of ["Full Name", "Phone", "Bio"]) {
+    for (const label of ["Display Name", "Phone", "Bio"]) {
       expect(code).toContain(label);
     }
     // LICENSE-READONLY-1 — the licence field moved into <LicenseDetails> (read-only
