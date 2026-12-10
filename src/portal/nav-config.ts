@@ -37,6 +37,14 @@
 // legacy Portal 1.0 shell (app/components/SidebarNav.tsx -> /str-directory)
 // and was never carried into Portal 2.0, so agents lost the surface. This
 // entry restores it natively at /buildings (Vault-backed, unchanged proxy).
+//
+// FIN-CENTER-1 — Adds "Financial" (/financial, the Agent Financial Center),
+// "Commissions" (/commissions) and "CloseIQ" (/closeiq), inserted together
+// between Library and Settings. Documented product authorization: the owner's
+// FIN-CENTER-1 approval of the Agent Financial Center. Commissions and CloseIQ
+// existed only in the legacy Portal 1.0 sidebar (app/components/SidebarNav.tsx);
+// /commissions was reachable only via Settings → Earnings. All three are the
+// agent's own surfaces (no brokerOnly). No other item was reordered.
 // ============================================================================
 
 export type NavItem = {
@@ -57,6 +65,9 @@ export type NavItem = {
     | "table-2"
     | "book-open"
     | "library"
+    | "wallet"
+    | "receipt"
+    | "target"
     | "settings";
   href: string;
   /** Optional gate. When true, the item only renders for broker tier. */
@@ -107,6 +118,10 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "the-matrix",   label: "Matrix Simulator", icon: "table-2",      href: "/the-matrix" },
   { id: "training",     label: "Training",      icon: "graduation-cap",  href: "/training" },
   { id: "library",      label: "Library",       icon: "library",         href: "/library" },
+  // FIN-CENTER-1 — see header.
+  { id: "financial",    label: "Financial",     icon: "wallet",          href: "/financial" },
+  { id: "commissions",  label: "Commissions",   icon: "receipt",         href: "/commissions", legacy: true },
+  { id: "closeiq",      label: "CloseIQ",       icon: "target",          href: "/closeiq",     legacy: true },
   { id: "settings",     label: "Settings",      icon: "settings",        href: "/settings" },
 ] as const;
 

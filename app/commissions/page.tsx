@@ -26,6 +26,8 @@ import CompensationTerms, {
   type CapProgress,
   type CapBlock,
 } from '@/components/CompensationTerms'
+// FIN-CENTER-1 — "This year" totals use the brokerage's calendar year.
+import { brokerageYear, paidInYear } from '@/lib/brokerageYear'
 
 export default function CommissionsPage() {
   const { user, loading, signOut } = useAuth()
@@ -144,8 +146,14 @@ export default function CommissionsPage() {
     return null
   }
 
-  const totalGross = commissions.reduce((sum, c) => sum + (c.gross_commission || 0), 0)
-  const totalEarned = totalPayable(commissions)
+  // FIN-CENTER-1 — the summary cards are THIS calendar year's PAID figures,
+  // selected by paid_at in the brokerage's zone. They were all-time sums while
+  // Settings called them "YTD". Only the year filter is new; the totals still
+  // come from Vault's recorded figures through the same helpers.
+  const year = brokerageYear()
+  const paidThisYear = commissions.filter((c) => paidInYear(c?.paid_at, year))
+  const totalGross = paidThisYear.reduce((sum, c) => sum + (c.gross_commission || 0), 0)
+  const totalEarned = totalPayable(paidThisYear)
   const pendingCalc = pendingCalculationCount(commissions)
   const anyReferral = commissions.some((c) => referralDeduction(c) != null)
 
@@ -184,11 +192,11 @@ export default function CommissionsPage() {
         {/* Summary Cards */}
         <div className="grid grid-cols-2 gap-6 mb-8">
           <div className="bg-[#0a0a0f] rounded-lg shadow p-6">
-            <h3 className="text-lg font-semibold mb-2">Total Gross Commissions</h3>
+            <h3 className="text-lg font-semibold mb-2">Gross Commissions Paid — This year ({year})</h3>
             <p className="text-3xl font-bold">${totalGross.toLocaleString()}</p>
           </div>
           <div className="bg-[#0a0a0f] rounded-lg shadow p-6">
-            <h3 className="text-lg font-semibold mb-2">Your Earned Amount</h3>
+            <h3 className="text-lg font-semibold mb-2">Your Amount Paid — This year ({year})</h3>
             <p className="text-3xl font-bold">${totalEarned.toLocaleString()}</p>
             {/* The total covers only calculated commissions. Saying so is the
                 point: a silently-short total is worse than a visible gap. */}

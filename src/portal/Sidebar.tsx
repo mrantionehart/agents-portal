@@ -21,11 +21,14 @@ import {
   Home,
   Library,
   ListChecks,
+  Receipt,
   Settings,
   Sparkles,
   Swords,
   Table2,
+  Target,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 
@@ -46,6 +49,9 @@ const ICONS = {
   "table-2": Table2,
   "book-open": BookOpen,
   "library": Library,
+  "wallet": Wallet,
+  "receipt": Receipt,
+  "target": Target,
   "settings": Settings,
 } as const;
 
