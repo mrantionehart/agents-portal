@@ -44,6 +44,7 @@ beforeEach(() => {
 })
 
 import CommissionsPage from '../page'
+import { brokerageYear } from '@/lib/brokerageYear'
 
 function mkResp(status: number, body: unknown): Response {
   return {
@@ -132,7 +133,9 @@ describe('CommissionsPage · auth + error/empty state', () => {
             agent_amount: 15000,
             net_commission: 13650,
             commission_status: 'paid',
-            paid_at: '2026-11-01',
+            // FIN-CENTER-1 — the summary cards count THIS year's payments, so
+            // the row is dated in the current brokerage year.
+            paid_at: `${brokerageYear()}-06-01T16:00:00Z`,
             transactions: { property_address: '9 Fidelity Pl', client_name: 'Jane Doe' },
           },
         ],

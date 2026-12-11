@@ -10,7 +10,7 @@
 import { NAV_ITEMS, isBrokerTier, visibleNavItems } from "../nav-config";
 
 describe("NAV_ITEMS (R5 — Training Hub absorbs Resources; AGENT.DOCS.1 adds Library; HOTFIX.AP.STR.001 adds Buildings)", () => {
-  it("ships the 15 documented items in order (HARTFELT MATRIX SIMULATOR adds Matrix Simulator after The Ring)", () => {
+  it("ships the 18 documented items in order (FIN-CENTER-1 adds Financial, Commissions, CloseIQ before Settings)", () => {
     expect(NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
       "Transactions",
@@ -26,8 +26,26 @@ describe("NAV_ITEMS (R5 — Training Hub absorbs Resources; AGENT.DOCS.1 adds Li
       "Matrix Simulator",
       "Training",
       "Library",
+      "Financial",
+      "Commissions",
+      "CloseIQ",
       "Settings",
     ]);
+  });
+
+  it("FIN-CENTER-1 — Financial, Commissions and CloseIQ route to their pages, agent-visible", () => {
+    const want: Record<string, string> = { financial: "/financial", commissions: "/commissions", closeiq: "/closeiq" };
+    for (const [id, href] of Object.entries(want)) {
+      const item = NAV_ITEMS.find((i) => i.id === id)!;
+      expect(item).toBeDefined();
+      expect(item.href).toBe(href);
+      expect(item.brokerOnly).toBeUndefined();
+      expect(visibleNavItems("agent").some((i) => i.id === id)).toBe(true);
+    }
+    // Financial Center is in-shell; the other two are the legacy pages.
+    expect(NAV_ITEMS.find((i) => i.id === "financial")!.legacy).toBeUndefined();
+    expect(NAV_ITEMS.find((i) => i.id === "commissions")!.legacy).toBe(true);
+    expect(NAV_ITEMS.find((i) => i.id === "closeiq")!.legacy).toBe(true);
   });
 
   it("DEVINTEL-P3I — Developer Opportunities routes to /developer-opportunities, agent-visible, after My Follow-Ups", () => {
