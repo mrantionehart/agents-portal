@@ -84,7 +84,7 @@ export const POST = withWebhookSignature(
     };
 
     if (status === 'sent') {
-      console.log(`Envelope ${envelopeId} sent to ${agent.email}`);
+      console.log(`Envelope ${envelopeId} sent`);
       // Already in 'awaiting_signature' status, no update needed
       return NextResponse.json(
         { success: true, message: 'Envelope sent' },
@@ -93,7 +93,7 @@ export const POST = withWebhookSignature(
     }
 
     if (status === 'delivered') {
-      console.log(`Envelope ${envelopeId} delivered to ${agent.email}`);
+      console.log(`Envelope ${envelopeId} delivered`);
       // Envelope was delivered to signer
       return NextResponse.json(
         { success: true, message: 'Envelope delivered' },
@@ -102,25 +102,25 @@ export const POST = withWebhookSignature(
     }
 
     if (status === 'signed') {
-      console.log(`Envelope ${envelopeId} signed by ${agent.email}`);
+      console.log(`Envelope ${envelopeId} signed`);
       updateData.status = 'signed';
       updateData.signed_at = new Date().toISOString();
     }
 
     if (status === 'completed') {
-      console.log(`Envelope ${envelopeId} completed for ${agent.email}`);
+      console.log(`Envelope ${envelopeId} completed`);
       updateData.status = 'signed';
       updateData.signed_at = new Date().toISOString();
     }
 
     if (status === 'declined') {
-      console.log(`Envelope ${envelopeId} declined by ${agent.email}`);
+      console.log(`Envelope ${envelopeId} declined`);
       updateData.status = 'declined';
       // Admin can have agent re-sign or reject application
     }
 
     if (status === 'voided') {
-      console.log(`Envelope ${envelopeId} voided for ${agent.email}`);
+      console.log(`Envelope ${envelopeId} voided`);
       updateData.status = 'voided';
     }
 
