@@ -517,3 +517,13 @@ describe("[FIL] a contract signature notice links to the transaction", () => {
     ).toBe(`/workspace/${TXN}`);
   });
 });
+
+describe("required-training notices link to My Training", () => {
+  const link = (action_url: string) =>
+    linkTargetFor({ id: "n1", title: "Required training", type: "certification_assigned", action_url, related_type: null, related_id: null } as never);
+  it("follows /training but not a look-alike or an external address", () => {
+    expect(link("/training")).toBe("/training");
+    expect(link("/trainingx")).toBeNull();
+    expect(link("https://evil.example/training")).toBeNull();
+  });
+});
