@@ -271,7 +271,7 @@ export default function MembershipsSection() {
           {n.reimbursement_stage === 'noticed' ? (
             <div className="mt-2 space-y-1">
               <p className="text-gray-600">
-                You may object in writing until {new Date(n.objection_deadline).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET. The Broker of Record reviews any objection before deciding. Nothing is deducted from your commissions.
+                {n.objection_deadline ? `You may object in writing until ${new Date(n.objection_deadline).toLocaleString('en-US', { timeZone: 'America/New_York' })} ET.` : 'Your objection window is open while receipt or the applicable deadline is being verified.'} The Broker of Record reviews any objection before deciding. Nothing is deducted from your commissions.
               </p>
               <textarea aria-label={`Objection to ${n.issuing_association} notice`} className={INPUT} value={objection[n.id] ?? ''} onChange={(e) => setObjection({ ...objection, [n.id]: e.target.value })} />
               <button
@@ -305,6 +305,23 @@ export default function MembershipsSection() {
             <details className="mt-2">
               <summary className="cursor-pointer underline">Read the itemized notice</summary>
               <pre className="mt-1 whitespace-pre-wrap rounded bg-gray-50 p-2 text-xs text-gray-900" data-testid={`ap-notice-text-${n.id}`}>{n.itemized_notice.body_text}</pre>
+              {n.receipt_state && ['noticed','objected'].includes(n.reimbursement_stage) ? (
+                <div className="mt-2 space-y-2">
+                  {n.receipt_state === 'pending' ? (
+                    <button type="button" className={BTN} disabled={busy} onClick={() => act(() => fetch(`/api/profile/memberships/reimbursements/${n.id}/receipt`, {
+                      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'portal', document_id: n.itemized_notice.id, sha256: n.itemized_notice.body_sha256 }),
+                    }), 'Receipt recorded. Your right to object is preserved.')}>I acknowledge receipt of this specific notice</button>
+                  ) : null}
+                  <p>Acknowledging receipt does not accept the assessment.</p>
+                  {n.receipt_state !== 'disputed' ? <button type="button" className={BTN} disabled={busy} onClick={() => {
+                    const note = window.prompt('Describe the missing or disputed receipt evidence.')
+                    if (!note?.trim()) return
+                    void act(() => fetch(`/api/profile/memberships/reimbursements/${n.id}/receipt`, {
+                      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'dispute', document_id: n.itemized_notice.id, sha256: n.itemized_notice.body_sha256, note }),
+                    }), 'Receipt referred to the Broker of Record. Your objection window is open.')
+                  }}>Dispute receipt</button> : <p>Receipt is disputed and awaiting broker review.</p>}
+                </div>
+              ) : null}
             </details>
           ) : null}
           {n.final_demand ? (
