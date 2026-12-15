@@ -260,6 +260,8 @@ function isSafeInternalUrl(url: string): boolean {
     "/follow-ups",
     // DEAL-DISPO-AGENTS — Vault's publish notice links `/deal-opportunities?id=`.
     "/deal-opportunities",
+    // Required-training notices (CTM enrollment, weekly reminders) → My Training.
+    "/training",
   ];
   return ALLOWED_PREFIXES.some((p) => url === p || url.startsWith(p + "/") || url.startsWith(p + "?"));
 }
