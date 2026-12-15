@@ -101,12 +101,12 @@ export async function POST(request: NextRequest) {
     // email enumeration via distinct error strings (Sprint 1: H1 partial).
     // Server-side log keeps the underlying Supabase reason for debugging.
     if (error) {
-      console.warn(`[security:login] auth failure for ${email}: ${error.message}`)
+      console.warn(`[security:login] auth failure: ${error.message}`)
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
     }
 
     if (!data.user) {
-      console.warn(`[security:login] auth returned no user for ${email}`)
+      console.warn('[security:login] auth returned no user')
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
     }
 
@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
       redirectPath = agentLanding(role, onboarded)
     }
 
-    console.log(`✓ Login: ${email} (${role}) → ${redirectPath}`)
+    console.log(`✓ Login: ${data.user.id} (${role}) → ${redirectPath}`)
 
     // Build the JSON response and apply all collected cookies
     const response = NextResponse.json(

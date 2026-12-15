@@ -20,7 +20,7 @@ export async function createGHLContact(
   }
 
   try {
-    console.log('[GHL] Creating contact for:', email);
+    console.log('[GHL] Creating contact');
 
     const response = await axios.post(
       `${GHL_API_URL}/contacts/`,

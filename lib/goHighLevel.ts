@@ -15,7 +15,6 @@ export async function sendSMS(phoneNumber: string, message: string): Promise<voi
 
   try {
     console.log('[GoHighLevel] Sending SMS...');
-    console.log('[GoHighLevel] Phone:', phoneNumber);
     console.log('[GoHighLevel] Message length:', message.length);
 
     // Go High Level SMS API endpoint

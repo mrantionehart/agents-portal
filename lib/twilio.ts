@@ -16,7 +16,7 @@ export async function sendSMS(phoneNumber: string, message: string): Promise<voi
   }
 
   try {
-    console.log('[Twilio] Sending SMS to:', phoneNumber);
+    console.log('[Twilio] Sending SMS');
     console.log('[Twilio] Message length:', message.length);
 
     const result = await client.messages.create({

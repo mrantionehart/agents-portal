@@ -167,7 +167,7 @@ HartFelt Real Estate
       html: htmlContent,
       text: textContent,
     });
-    console.log(`Welcome email sent to ${personalEmail}`);
+    console.log(`Welcome email sent`);
   } catch (error) {
     console.error('Failed to send welcome email:', error);
     throw new Error('Unable to send welcome email');
@@ -209,7 +209,7 @@ export async function sendApprovalEmail(agentName: string, personalEmail: string
       subject: `Welcome to HartFelt - Your Account is Active!`,
       html: htmlContent,
     });
-    console.log(`Approval email sent to ${personalEmail}`);
+    console.log(`Approval email sent`);
   } catch (error) {
     console.error('Failed to send approval email:', error);
     throw new Error('Unable to send approval email');
@@ -250,7 +250,7 @@ export async function sendRejectionEmail(
       subject: `HartFelt Real Estate - Application Status`,
       html: htmlContent,
     });
-    console.log(`Rejection email sent to ${personalEmail}`);
+    console.log(`Rejection email sent`);
   } catch (error) {
     console.error('Failed to send rejection email:', error);
     throw new Error('Unable to send rejection email');

@@ -20,7 +20,6 @@ export async function sendSMS({ phone, message }: SendSMSOptions): Promise<boole
     }
 
     console.log('[TextMagic] Sending SMS...');
-    console.log('[TextMagic] Phone:', phone);
     console.log('[TextMagic] Message length:', message.length);
 
     // Create form data for TextMagic API (form-encoded, not JSON)
@@ -46,7 +45,7 @@ export async function sendSMS({ phone, message }: SendSMSOptions): Promise<boole
     console.log('[TextMagic] Response data:', response.data);
 
     if (response.status === 200 || response.status === 201) {
-      console.log(`[TextMagic] ✓ SMS sent successfully to ${phone}`);
+      console.log(`[TextMagic] ✓ SMS sent successfully`);
       return true;
     } else {
       console.error('[TextMagic] Unexpected response status:', response.status);

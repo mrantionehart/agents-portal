@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
@@ -9,7 +9,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [deadLink, setDeadLink] = useState(false)
   const router = useRouter()
+
+  // /auth/confirm sends a used, expired or damaged sign-in or setup link here.
+  useEffect(() => {
+    setDeadLink(new URLSearchParams(window.location.search).get('error') === 'link_invalid_or_expired')
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -17,8 +23,6 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      console.log('Starting login with:', email)
-
       // Forward a same-origin `next` path (e.g. /the-matrix/review) so a broker
       // deep-linked to an Agent Portal surface lands there after login. The
       // server validates it; an absent/unsafe value is ignored (default landing
@@ -64,6 +68,13 @@ export default function LoginPage() {
         {error && (
           <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded mb-4">
             {error}
+          </div>
+        )}
+
+        {deadLink && (
+          <div role="alert" className="bg-amber-500/10 border border-amber-500/20 text-amber-400 px-4 py-3 rounded mb-4 text-sm">
+            That link has expired or was already used. If you have set your password, sign in below. Otherwise{' '}
+            <a href="/forgot-password" className="underline">request a new link</a>.
           </div>
         )}
 

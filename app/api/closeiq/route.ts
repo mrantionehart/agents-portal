@@ -502,7 +502,7 @@ export async function POST(request: NextRequest) {
 </body></html>` }],
               }),
             })
-            console.log('Broker email sent to:', brokerEmail)
+            console.log('Broker email sent')
           } catch (emailErr) {
             console.error('SendGrid email failed (non-blocking):', emailErr)
           }
