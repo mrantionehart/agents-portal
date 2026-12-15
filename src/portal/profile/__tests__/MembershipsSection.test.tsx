@@ -193,3 +193,18 @@ describe('MembershipsSection', () => {
     expect(fd.get('agent_id')).toBeNull()
   })
 })
+
+it('keeps objections available and sends a receipt only on explicit acknowledgment of the displayed document', async () => {
+  const doc = { id: 'd1', body_sha256: 'a'.repeat(64), body_text: 'Fictional itemized notice.' }
+  fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({
+    ...VIEW, reimbursement_notices: [{ ...VIEW.reimbursement_notices[0], receipt_state: 'pending', objection_deadline: null, itemized_notice: doc }],
+  }) }))
+  render(<MembershipsSection />)
+  await screen.findByText(/Your objection window is open/)
+  fireEvent.click(screen.getByText('Read the itemized notice'))
+  expect(posts()).toHaveLength(0)
+  expect(screen.getByText('Submit objection')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /I acknowledge receipt of this specific notice/ }))
+  await waitFor(() => expect(posts()).toHaveLength(1))
+  expect(JSON.parse(posts()[0][1].body)).toEqual({ action: 'portal', document_id: doc.id, sha256: doc.body_sha256 })
+})
