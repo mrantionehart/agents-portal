@@ -3,6 +3,8 @@
 // Upload, list, and manage Florida Realtors fillable PDF form templates
 // ---------------------------------------------------------------------------
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
+import { heldDecemberEdition } from '@/lib/closeiq/december-form-intake'
 import { inflate } from 'zlib'
 import { promisify } from 'util'
 import { requireAuth, userClient } from '@/lib/security'
@@ -294,6 +296,16 @@ export async function POST(request: NextRequest) {
 
     // Read file bytes
     const fileBytes = Buffer.from(await file.arrayBuffer())
+    const heldEdition = heldDecemberEdition(createHash('sha256').update(fileBytes).digest('hex'), [
+      file.name, String(name), String(slug), String(formVersion), name + ' ' + formVersion, slug + ' ' + formVersion,
+    ])
+    if (heldEdition) {
+      return NextResponse.json({
+        code: 'DECEMBER_EDITION_INTAKE_HELD',
+        error: heldEdition + ' is awaiting clearance for template storage and mapping. Use the authorized Form Simplicity workflow.',
+      }, { status: 409 })
+    }
+
 
     // Extract form fields from the PDF (XFA or AcroForm)
     let formFields: Array<{ name: string; type: string; options?: string[] }> = []
