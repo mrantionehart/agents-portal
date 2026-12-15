@@ -17,6 +17,7 @@ import type {
   DetailResult,
   ListResult,
 } from "./types";
+import { agentCanSeeClient, agentVisibleClientsOr, isBrokerTier, WORKING_CLIENTS_OR } from "./client-access";
 import { deriveBucket, formatBudgetRange } from "./helpers";
 
 // Sanitized columns. Excludes: broker_notes, red_flags,
@@ -79,10 +80,6 @@ interface RawProfile {
 
 // ── Access checks (mirrors AP2.1D / broker CI agent-view) ───────────
 
-function isBrokerTier(role: string): boolean {
-  return role === "broker" || role === "admin" || role === "office_manager";
-}
-
 function canAccess(p: RawProfile, callerId: string, callerRole: string): boolean {
   // Archived synthetic test/UAT leads are never surfaced in any client view —
   // not to agents, and not to a broker in Preview Agent View. The flag is a
@@ -90,10 +87,7 @@ function canAccess(p: RawProfile, callerId: string, callerRole: string): boolean
   // it restores the row. Deny wins over every role/ownership branch below.
   if (p.source_context?.archived_synthetic === true) return false;
   if (isBrokerTier(callerRole)) return true;
-  if (p.assigned_agent_id === callerId) return true;
-  if (p.claimed_by === callerId) return true;
-  if (p.visibility === "dispo_feed" && p.status === "dispo") return true;
-  return false;
+  return agentCanSeeClient(p, callerId);
 }
 
 // ── Sanitization ────────────────────────────────────────────────────
@@ -134,9 +128,9 @@ function sanitizeDetail(p: RawProfile, callerId: string): ClientDetail {
 // ── List loader ─────────────────────────────────────────────────────
 
 /**
- * Load the client list visible to the caller. Brokers see every row in
- * their tenant; agents see only the rows they're assigned to / have
- * claimed / are in the dispo feed.
+ * Load the client list visible to the caller. Brokers see their tenant's
+ * working clients (not unassigned contacts from older lead lists); agents see
+ * only the rows they're assigned to / have claimed / are in the dispo feed.
  */
 export async function loadClientList(input: {
   supabase: SupabaseClient;
@@ -150,23 +144,14 @@ export async function loadClientList(input: {
     .order("updated_at", { ascending: false })
     .limit(200);
 
-  if (!isBrokerTier(callerRole)) {
-    // Agents — only rows they're assigned, claimed, or in the dispo feed.
-    query = query.or(
-      [
-        `assigned_agent_id.eq.${callerId}`,
-        `claimed_by.eq.${callerId}`,
-        `and(visibility.eq.dispo_feed,status.eq.dispo)`,
-      ].join(",")
-    );
-  }
+  query = query.or(isBrokerTier(callerRole) ? WORKING_CLIENTS_OR : agentVisibleClientsOr(callerId));
 
   const { data, error } = await query;
   if (error) {
     return { kind: "error", status: 500, message: error.message };
   }
   const rows = ((data ?? []) as unknown) as RawProfile[];
-  return { kind: "ok", items: rows.map((r) => sanitizeListItem(r, callerId)) };
+  return { kind: "ok", items: rows.filter((r) => canAccess(r, callerId, callerRole)).map((r) => sanitizeListItem(r, callerId)) };
 }
 
 // ── Detail loader ───────────────────────────────────────────────────

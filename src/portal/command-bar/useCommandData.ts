@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
+import { agentVisibleClientsOr, isBrokerTier, WORKING_CLIENTS_OR } from "@/src/portal/clients/client-access";
 import type { CommandClient, CommandTxn } from "./actions";
 
 const VAULT_API_URL = (
@@ -106,9 +107,6 @@ export function useCommandData(active: boolean): State {
           const callerTenantId = (me?.tenant_id as string | null) ?? null;
           if (!callerRole || !callerTenantId) throw new Error("no_scope");
 
-          const BROKER_TIER = ["broker", "admin", "office_manager"];
-          const isBroker = BROKER_TIER.includes(callerRole);
-
           let q = supabase
             .from("client_profiles")
             .select("id, full_name, email, phone")
@@ -116,14 +114,8 @@ export function useCommandData(active: boolean): State {
             .order("updated_at", { ascending: false })
             .limit(200);
 
-          if (!isBroker) {
-            // Agent / new_agent — mirror the server policy:
-            //   assigned_agent_id = me OR claimed_by = me
-            //   OR (visibility = 'dispo_feed' AND status = 'dispo')
-            q = q.or(
-              `assigned_agent_id.eq.${userId},claimed_by.eq.${userId},and(visibility.eq.dispo_feed,status.eq.dispo)`,
-            );
-          }
+          // The same rules as the Clients page (client-access.ts).
+          q = q.or(isBrokerTier(callerRole) ? WORKING_CLIENTS_OR : agentVisibleClientsOr(userId));
 
           const { data: rows, error } = await q;
           if (!error && Array.isArray(rows)) {

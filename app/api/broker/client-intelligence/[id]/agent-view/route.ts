@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/security";
+import { agentCanSeeClient } from "@/src/portal/clients/client-access";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -63,11 +64,7 @@ export async function GET(
     // Access check: must be assigned agent, claimed by, or broker
     const isBroker = ["broker", "admin", "office_manager"].includes(userProfile.role);
     if (!isBroker) {
-      const canAccess =
-        profile.assigned_agent_id === user.id ||
-        profile.claimed_by === user.id ||
-        (profile.visibility === "dispo_feed" && profile.status === "dispo");
-      if (!canAccess) {
+      if (!agentCanSeeClient(profile, user.id)) {
         return NextResponse.json({ error: "Access denied" }, { status: 403 });
       }
     }

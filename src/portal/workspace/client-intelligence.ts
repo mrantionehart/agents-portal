@@ -15,6 +15,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { agentCanSeeClient } from "@/src/portal/clients/client-access";
+
 // ── Types ────────────────────────────────────────────────────────────
 
 export interface ClientIntelligenceSummary {
@@ -152,9 +154,7 @@ export async function loadClientIntelligenceForTransaction(input: {
   const isBroker = ["broker", "admin", "office_manager"].includes(callerRole);
   const canAccess =
     isBroker ||
-    profile.assigned_agent_id === callerId ||
-    profile.claimed_by === callerId ||
-    (profile.visibility === "dispo_feed" && profile.status === "dispo");
+    agentCanSeeClient(profile, callerId);
   if (!canAccess) return { kind: "no_match", reason: "access_denied" };
 
   return { kind: "found", summary: sanitize(profile) };

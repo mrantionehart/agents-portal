@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/security';
+import { agentVisibleClientsOr, ownedClientsOr, WORKING_CLIENTS_OR } from '@/src/portal/clients/client-access';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
@@ -62,15 +63,14 @@ export async function GET(request: NextRequest) {
       query = query.eq('status', 'dispo').eq('visibility', 'dispo_feed');
     } else if (tab === 'mine') {
       // My profiles — assigned or claimed by this agent
-      query = query.or(`assigned_agent_id.eq.${user.id},claimed_by.eq.${user.id}`);
+      query = query.or(ownedClientsOr(user.id));
     } else if (isBroker) {
-      // Brokers see all
+      // Brokers see all working clients; a search also finds contacts from older lead lists.
       query = query.not('status', 'eq', 'lost');
+      if (!search) query = query.or(WORKING_CLIENTS_OR);
     } else {
       // Agents: assigned, claimed, or dispo
-      query = query.or(
-        `assigned_agent_id.eq.${user.id},claimed_by.eq.${user.id},and(visibility.eq.dispo_feed,status.eq.dispo)`
-      );
+      query = query.or(agentVisibleClientsOr(user.id));
     }
 
     if (search) {
