@@ -36,7 +36,7 @@ type WindowSpec = `${number} ${'ms' | 's' | 'm' | 'h' | 'd'}`
 let redisSingleton: Redis | null = null
 let redisInitTried = false
 
-function getRedis(): Redis | null {
+export function getRedis(): Redis | null {
   if (redisInitTried) return redisSingleton
   redisInitTried = true
   try {

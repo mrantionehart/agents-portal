@@ -608,7 +608,7 @@ export async function POST(request: NextRequest) {
           });
 
           console.log(
-            `[compliance/scan] Compliance email sent to ${profile.email}`
+            `[compliance/scan] Compliance email sent`
           );
         }
       } catch (emailError) {
