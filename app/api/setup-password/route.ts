@@ -1,12 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, clientIp, requireRateLimit } from '@/lib/security'
+import { claimSetupToken, settleSetupToken } from '@/lib/auth/setup-claim'
 import { dropSetupToken, holdSetupToken, readSetupToken, SETUP_COOKIE } from '@/lib/auth/setup-token'
 
 // Public by design: the caller is choosing a first password and has no session.
 // The single-use token in the cookie is the authorization.
 export const PUBLIC_ROUTE = true
 export const dynamic = 'force-dynamic'
+export const maxDuration = 30 // shorter than CLAIM_SECONDS
 
 const MIN = 12
 const MAX_BYTES = 72 // the login service rejects longer passwords
@@ -37,11 +39,17 @@ export async function POST(request: NextRequest) {
   const held = readSetupToken(request.cookies.get(SETUP_COOKIE)?.value)
   if (!held) return dead()
 
+  // Atomic: of any number of simultaneous submissions, one gets past this line.
+  const claim = await claimSetupToken(held.token_hash)
+  if (claim === 'used') return dead()
+  if (claim === 'busy') return reply(409, { error: 'Your password is already being saved. Wait a moment, then try signing in.' })
+  if (claim === 'unavailable') return tryAgain()
+
   try {
     const auth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       { auth: { persistSession: false, autoRefreshToken: false } }).auth
-    // The login service deletes the token as it accepts it, so of two submissions only one gets past this line.
     const { data, error } = await auth.verifyOtp(held)
+    await settleSetupToken(held.token_hash, error && isTemporary(error) ? 'free' : 'used')
     if (error) return isTemporary(error) ? tryAgain() : dead()
     const email = data.user?.email
     const saved = await auth.updateUser({ password }).catch(() => ({ error: { status: 0, code: undefined, message: '' } }))
@@ -66,6 +74,7 @@ export async function POST(request: NextRequest) {
     return res
   } catch {
     console.error('[security:setup-password] unexpected failure')
+    await settleSetupToken(held.token_hash, 'free')
     return tryAgain()
   }
 }

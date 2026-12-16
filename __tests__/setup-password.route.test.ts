@@ -8,6 +8,12 @@ jest.mock('@/lib/security', () => ({
   clientIp: () => '203.0.113.1',
   requireRateLimit: () => limit(),
 }))
+const store = new Map<string, string>(); let storeDown = false
+const redis = {
+  set: jest.fn(async (k: string, v: string, o: { nx?: boolean }) => { if (storeDown) throw new Error('down'); if (o.nx && store.has(k)) return null; store.set(k, v); return 'OK' }),
+  get: async (k: string) => store.get(k) ?? null, del: async (k: string) => store.delete(k),
+}
+jest.mock('@/lib/ratelimit', () => ({ getRedis: () => redis }))
 import { POST } from '@/app/api/setup-password/route'
 
 const token = 'b'.repeat(56)
@@ -20,7 +26,8 @@ function post(password: unknown, { origin = 'https://ap.example', cookie = `ap-s
 const cookieOf = (r: Response) => r.headers.get('set-cookie') ?? ''
 
 beforeEach(() => {
-  jest.resetAllMocks()
+  jest.resetAllMocks(); store.clear(); storeDown = false
+  redis.set.mockImplementation(async (k, v, o) => { if (storeDown) throw new Error('down'); if (o.nx && store.has(k)) return null; store.set(k, v); return 'OK' })
   limit.mockResolvedValue({})
   verifyOtp.mockResolvedValue({ data: { user: { email: 'agent@example.test' } }, error: null })
   updateUser.mockResolvedValue({ error: null })
@@ -86,3 +93,28 @@ it.each([['weak_password', 422], ['same_password', 422], ['unexpected_failure', 
     expect(generateLink).toHaveBeenCalledWith({ type: 'recovery', email: 'agent@example.test' })
     expect(cookieOf(r)).toContain(`recovery.${'c'.repeat(56)}`)
   })
+
+it('of simultaneous submissions exactly one reaches the login service, and a replay is dead', async () => {
+  const codes = (await Promise.all([1, 2, 3, 4, 5].map(() => post(good)))).map((r) => r.status).sort()
+  expect(codes.filter((c) => c === 200)).toHaveLength(1)
+  expect(verifyOtp).toHaveBeenCalledTimes(1)
+  expect((await post(good)).status).toBe(410)
+  expect(verifyOtp).toHaveBeenCalledTimes(1)
+})
+
+it('a temporary failure gives the link back at once', async () => {
+  verifyOtp.mockResolvedValueOnce({ data: {}, error: { status: 500 } })
+  expect((await post(good)).status).toBe(503)
+  expect((await post(good)).status).toBe(200)
+})
+
+it('does not go on when the claim store is down, and keeps the link', async () => {
+  storeDown = true
+  const r = await post(good)
+  expect(r.status).toBe(503); expect(cookieOf(r)).toBe(''); expect(verifyOtp).not.toHaveBeenCalled()
+})
+
+it('stores a fingerprint, never the token', async () => {
+  await post(good)
+  expect([...store.keys(), ...store.values()].join()).not.toContain(token)
+})
