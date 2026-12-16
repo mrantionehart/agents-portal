@@ -23,10 +23,7 @@ export default function ForgotPasswordPage() {
       const resp = await fetch('/api/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          redirectTo: `${window.location.origin}/reset-password`,
-        }),
+        body: JSON.stringify({ email }),
       })
       if (!resp.ok) throw new Error('Failed to send reset email')
       setSent(true)
