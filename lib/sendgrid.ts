@@ -174,6 +174,23 @@ HartFelt Real Estate
   }
 }
 
+/** Password link for someone who asked for one. Throws when it could not be sent. */
+export async function sendPasswordResetEmail(to: string, link: string): Promise<void> {
+  if (!RESEND_API_KEY) throw new Error('Resend not configured');
+  const href = link.replace(/&/g, '&amp;');
+  await sendViaResend({
+    to,
+    subject: 'Reset your HartFelt password',
+    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;line-height:1.6;">
+      <h1 style="color:#111;font-size:22px;">Reset your password</h1>
+      <p>Use this button to choose a new password for the Agent Portal and EASE. The link works once and expires in an hour.</p>
+      <p style="text-align:center;margin:24px 0;"><a href="${href}" style="background:#C9A84C;color:#000;padding:12px 32px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Choose a new password</a></p>
+      <p style="color:#666;font-size:13px;">If you did not ask for this, ignore this email. Your password stays the same. Please do not forward it.</p>
+    </div>`,
+    text: `Choose a new password for the Agent Portal and EASE: ${link}\n\nThe link works once and expires in an hour. If you did not ask for this, ignore this email.`,
+  });
+}
+
 /**
  * Send approval notification email to agent
  */
