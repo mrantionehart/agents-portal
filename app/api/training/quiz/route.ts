@@ -302,7 +302,7 @@ export async function POST(request: NextRequest) {
                   }),
                 })
               }
-              console.log(`Volume completion notification sent for ${agentName} - ${volName}`)
+              console.log(`Volume completion notification sent: ${volName}`)
             }
           }
         } catch (notifErr) {

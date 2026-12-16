@@ -7,6 +7,8 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  // Runs instrumentation.ts at server start (automatic log redaction). Not needed from Next 15.
+  experimental: { instrumentationHook: true },
   // Disable static exports for auth pages
   output: 'standalone',
 
