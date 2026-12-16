@@ -13,9 +13,18 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [ready, setReady] = useState(false)
+  const [setup, setSetup] = useState(false) // opened from a setup link
+  const [linkDead, setLinkDead] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
+    // The server holds a setup link's token and uses it only when the form is sent.
+    if (new URLSearchParams(window.location.search).get('setup') === '1') {
+      setSetup(true)
+      setReady(true)
+      return
+    }
+
     // Supabase will auto-detect the recovery token from the URL hash
     // and set up the session. We listen for the PASSWORD_RECOVERY event.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -54,8 +63,19 @@ export default function ResetPasswordPage() {
     setLoading(true)
 
     try {
-      const { error } = await supabase.auth.updateUser({ password })
-      if (error) throw error
+      if (setup) {
+        const res = await fetch('/api/setup-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data.code === 'link_dead') setLinkDead(true)
+        if (!res.ok) throw new Error(data.error || 'Your password was not saved. Please try again.')
+      } else {
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw error
+      }
       setSuccess(true)
       // Redirect to login after 3 seconds
       setTimeout(() => {
@@ -78,6 +98,12 @@ export default function ResetPasswordPage() {
         {error && (
           <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded mb-4">
             {error}
+            {linkDead && (
+              <>
+                {' '}If you already set your password, <a href="/login" className="underline">sign in</a>. Otherwise{' '}
+                <a href="/forgot-password" className="underline">request a new link</a>.
+              </>
+            )}
           </div>
         )}
 

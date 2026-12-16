@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { holdSetupToken, isSetupToken, isSetupType, SETUP_PAGE } from '@/lib/auth/setup-token'
 
 function safeNext(value: string | null, fallback: string): string {
   if (!value) return fallback
@@ -32,7 +33,17 @@ export async function GET(request: NextRequest) {
     return invalid()
   }
 
-  const destination = safeNext(searchParams.get('next'), type === 'recovery' ? '/reset-password' : '/')
+  // A setup link is only opened here, never used: scanners and previews open links too.
+  if (isSetupType(type)) {
+    if (!isSetupToken(token_hash)) return invalid()
+    const page = NextResponse.redirect(new URL(SETUP_PAGE, request.url))
+    page.headers.set('Cache-Control', 'no-store')
+    page.headers.set('Referrer-Policy', 'no-referrer')
+    holdSetupToken(page, type, token_hash)
+    return page
+  }
+
+  const destination = safeNext(searchParams.get('next'), '/')
   const response = NextResponse.redirect(new URL(destination, request.url))
   response.headers.set('Cache-Control', 'no-store')
   try {

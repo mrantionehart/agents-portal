@@ -24,7 +24,7 @@ beforeEach(() => {
   createClient.mockReturnValue({ auth: { verifyOtp, getUser } })
 })
 
-it.each(['magiclink', 'email', 'recovery', 'invite'])('verifies %s with exact arguments and redirects to next', async (type) => {
+it.each(['magiclink', 'email'])('verifies %s with exact arguments and redirects to next', async (type) => {
   const response = await GET(request({ ...valid, type, next: '/dashboard?tab=one' }))
   expect(verifyOtp).toHaveBeenCalledWith({ type, token_hash: 'secret-token' })
   expect(response.headers.get('location')).toBe('https://ap.example/dashboard?tab=one')
@@ -75,9 +75,28 @@ it.each(['error', 'throw'])('handles verification failure: %s', async (mode) => 
   expect(await response.text()).not.toContain('secret-token')
 })
 
-it('defaults recovery links to reset-password', async () => {
-  const response = await GET(request({ ...valid, type: 'recovery' }))
-  expect(response.headers.get('location')).toBe('https://ap.example/reset-password')
+describe.each(['recovery', 'invite'])('opening a %s setup link', (type) => {
+  const token = 'a'.repeat(56)
+  it('never uses the token, however many times it is opened', async () => {
+    for (let i = 0; i < 5; i++) {
+      const response = await GET(request({ token_hash: token, type, next: '/reset-password' }))
+      expect(response.headers.get('location')).toBe('https://ap.example/reset-password?setup=1')
+      const cookie = response.headers.get('set-cookie')!
+      expect(cookie).toContain(`ap-setup-token=${type}.${token}`)
+      expect(cookie).toMatch(/HttpOnly/i)
+      expect(cookie).toMatch(/SameSite=strict/i)
+      expect(cookie).toContain('Path=/api/setup-password')
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    }
+    expect(createClient).not.toHaveBeenCalled()
+    expect(verifyOtp).not.toHaveBeenCalled()
+  })
+  it('refuses a malformed token', async () => {
+    const response = await GET(request({ token_hash: 'bad;value', type }))
+    expect(response.headers.get('location')).toBe(invalidUrl)
+    expect(response.headers.get('set-cookie')).toBeNull()
+  })
 })
 
 it('treats only the exact confirmation path as public', async () => {
