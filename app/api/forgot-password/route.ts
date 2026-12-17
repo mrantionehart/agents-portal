@@ -1,17 +1,17 @@
 // ============================================================================
 // POST /api/forgot-password  (Security Sprint 5A)
 // ============================================================================
-// Server-side wrapper for Supabase password reset that adds per-IP and
-// per-email rate limits. Always returns { success: true } regardless of
+// Emails a single-use password link, with per-IP and per-email rate limits.
+// Also used by the EASE app. Always returns { success: true } regardless of
 // whether the email exists, the reset email succeeded, or the rate limit
 // was tripped — no enumeration surface. Underlying outcomes are logged
 // server-side under [security:forgot-password] for ops visibility.
 // ============================================================================
 
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 import { normalizeEmail } from '@/lib/ratelimit'
-import { clientIp, requireRateLimit } from '@/lib/security'
+import { adminClient, clientIp, requireRateLimit } from '@/lib/security'
+import { sendPasswordResetEmail } from '@/lib/sendgrid'
 
 // Intentionally-public endpoint — unauthenticated callers must reach it to
 // initiate password reset. Always-success response shape prevents email
@@ -23,6 +23,29 @@ export const PUBLIC_ROUTE = true
 // bodies on subsequent requests.
 const alwaysSuccess = () =>
   NextResponse.json({ success: true }, { status: 200 })
+
+// Never from the request: a forged Host header must not choose where the link goes.
+const portal = () => (process.env.AGENT_PORTAL_URL || 'https://agents.hartfeltrealestate.com').replace(/\/+$/, '')
+
+// Known and unknown addresses must take the same time to answer.
+const MIN_MS = process.env.NODE_ENV === 'test' ? 0 : 2000
+const atLeast = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+async function sendResetLink(email: string): Promise<void> {
+  try {
+    const { data, error } = await adminClient('password-reset-link', { context: 'POST /api/forgot-password' })
+      .auth.admin.generateLink({ type: 'recovery', email })
+    const token = data?.properties?.hashed_token
+    if (error || !token) {
+      console.warn('[security:forgot-password] no link created', { status: (error as { status?: number } | null)?.status })
+      return
+    }
+    await sendPasswordResetEmail(email, `${portal()}/auth/confirm?${new URLSearchParams({ token_hash: token, type: 'recovery' })}`)
+    console.log('[security:forgot-password] reset email sent')
+  } catch {
+    console.error('[security:forgot-password] reset email not sent')
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,7 +60,6 @@ export async function POST(request: NextRequest) {
 
     const ip = clientIp(request.headers)
     const emailKey = normalizeEmail(body?.email)
-    const redirectTo = typeof body?.redirectTo === 'string' ? body.redirectTo : undefined
 
     // ---- Rate limit (Sprint 5A; refactored Sprint 5D) ----
     // NB: trips return alwaysSuccess() — NOT the wrapper's 429 — to
@@ -67,33 +89,12 @@ export async function POST(request: NextRequest) {
     }
 
     // ---- Initiate reset ----
-    // Anon client; resetPasswordForEmail does not require a session.
-    // No-op cookie handlers — this endpoint does not modify the session.
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get() { return undefined },
-          set(_n: string, _v: string, _o: CookieOptions) {},
-          remove(_n: string, _o: CookieOptions) {},
-        },
-      }
-    )
-
-    const { error } = await supabase.auth.resetPasswordForEmail(emailKey, {
-      redirectTo,
-    })
-
-    if (error) {
-      // Log; still return success (no enumeration of valid/invalid emails).
-      console.warn(
-        '[security:forgot-password] supabase reset error',
-        { code: (error as any).status, message: error.message }
-      )
-    } else {
-      console.log('[security:forgot-password] reset initiated')
-    }
+    // We send the email ourselves. The login service's shared template appends the
+    // token with "&", which only works for addresses that already contain a "?",
+    // so the portal's links opened the sign-in page instead (found 2026-12-15).
+    // This link is the onboarding one: opening it uses nothing, and only saving a
+    // password does (app/auth/confirm, app/api/setup-password).
+    await Promise.all([sendResetLink(emailKey), atLeast(MIN_MS)])
 
     return alwaysSuccess()
   } catch (err: any) {

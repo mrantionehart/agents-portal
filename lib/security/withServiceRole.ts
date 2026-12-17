@@ -90,6 +90,8 @@ export type ServiceRoleReason =
   // Setup links — when the login service refuses the chosen password after
   // accepting the single-use token, mint a replacement for that same account.
   | 'setup-link-reissue'
+  // Anonymous "forgot password": creates the link we email to the account's own address
+  | 'password-reset-link'
   // SEC.3A — cross-table tenant resolution for new_leads containment.
   // RLS on new_leads is USING(true); we use service role to look up
   // posted_by → profiles.tenant_id and filter rows in the application.
