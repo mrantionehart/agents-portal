@@ -177,9 +177,15 @@ describe("[P81A-L] who may attach a lead", () => {
   });
 
   it("[P81A-L6] a lead CLAIMED by the caller is linked", async () => {
-    LEAD_ROW = { assigned_agent_id: null, claimed_by: "u-caller" };
+    LEAD_ROW = { assigned_agent_id: null, claimed_by: "u-caller", visibility: "assigned_agent", status: "claimed" };
     expect((await post({ client_profile_id: LEAD })).status).toBe(201);
     expect((insert()!.args[0] as Record<string, unknown>).client_profile_id).toBe(LEAD);
+  });
+
+  it("[P81A-L6b] 🔒 a claim does not count once the lead is assigned to another agent", async () => {
+    LEAD_ROW = { assigned_agent_id: "u-other", claimed_by: "u-caller", visibility: "assigned_agent", status: "claimed" };
+    expect((await post({ client_profile_id: LEAD })).status).toBe(403);
+    expect(insert()).toBeUndefined();
   });
 
   it("[P81A-L7] a manager role may link a lead assigned to someone else", async () => {

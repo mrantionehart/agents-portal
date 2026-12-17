@@ -222,8 +222,10 @@ describe("R3A — deriveBucket (caller-relative)", () => {
   it("assigned_agent_id === caller → 'assigned'", () => {
     expect(deriveBucket({ assigned_agent_id: "U1", claimed_by: null, visibility: null, status: null }, "U1")).toBe("assigned");
   });
-  it("claimed_by === caller → 'claimed'", () => {
-    expect(deriveBucket({ assigned_agent_id: "U2", claimed_by: "U1", visibility: null, status: null }, "U1")).toBe("claimed");
+  it("claimed_by === caller → 'claimed', until someone else is assigned", () => {
+    const claim = { claimed_by: "U1", visibility: "assigned_agent", status: "claimed" };
+    expect(deriveBucket({ assigned_agent_id: null, ...claim }, "U1")).toBe("claimed");
+    expect(deriveBucket({ assigned_agent_id: "U2", ...claim }, "U1")).toBeNull();
   });
   it("dispo_feed + dispo → 'dispo'", () => {
     expect(deriveBucket({ assigned_agent_id: null, claimed_by: null, visibility: "dispo_feed", status: "dispo" }, "U1")).toBe("dispo");

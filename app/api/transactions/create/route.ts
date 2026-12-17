@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, userClient } from '@/lib/security'
 import { ensureVaultForms } from '@/lib/vault-forward'
 import { VAULT_API_URL } from '@/lib/vault-client'
+import { ownsClient, type ClientOwnership } from '@/src/portal/clients/client-access'
 import {
   mapPortalTransactionTypeToVaultType,
   toEnumTransactionType,
@@ -247,7 +248,7 @@ export async function POST(request: NextRequest) {
       const leadId = client_profile_id.trim()
       const { data: lead } = await admin
         .from('client_profiles')
-        .select('id, assigned_agent_id, claimed_by')
+        .select('id, assigned_agent_id, claimed_by, visibility, status')
         .eq('id', leadId)
         .maybeSingle()
       if (!lead) {
@@ -258,9 +259,10 @@ export async function POST(request: NextRequest) {
           { status: 404 }
         )
       }
-      const row = lead as { assigned_agent_id: string | null; claimed_by: string | null }
+      const row = lead as ClientOwnership
       const manages = ['broker', 'admin', 'office_manager'].includes(userRole)
-      const mine = row.assigned_agent_id === user.id || row.claimed_by === user.id
+      // A claim on a client since assigned to someone else is not ownership.
+      const mine = ownsClient(row, user.id)
       if (!manages && !mine) {
         return NextResponse.json(
           { error: 'That lead is not assigned to you', code: 'CLIENT_PROFILE_NOT_ASSIGNED' },

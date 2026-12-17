@@ -119,11 +119,12 @@ describe("P4H-15 — CommandBar scopes its client_profiles SELECT", () => {
     expect(cpCall!.eqs).toContainEqual({ field: "tenant_id", value: "tenant-HF" });
     expect(cpCall!.ors).toHaveLength(1);
     expect(cpCall!.ors[0]).toContain("assigned_agent_id.eq.agent-mallory");
-    expect(cpCall!.ors[0]).toContain("claimed_by.eq.agent-mallory");
+    // A claim counts only while nobody else is assigned.
+    expect(cpCall!.ors[0]).toContain("and(assigned_agent_id.is.null,claimed_by.eq.agent-mallory,");
     expect(cpCall!.ors[0]).toContain("visibility.eq.dispo_feed");
   });
 
-  it("[CB-2] a broker scopes by tenant ONLY — no agent-ownership OR", async () => {
+  it("[CB-2] a broker scopes by tenant, leaving out only unassigned contacts from older lead lists", async () => {
     mockGetSession.mockResolvedValue({
       data: {
         session: {
@@ -144,7 +145,7 @@ describe("P4H-15 — CommandBar scopes its client_profiles SELECT", () => {
     const cpCall = fromCalls.find((c) => c.table === "client_profiles");
     expect(cpCall).toBeDefined();
     expect(cpCall!.eqs).toContainEqual({ field: "tenant_id", value: "tenant-HF" });
-    expect(cpCall!.ors).toHaveLength(0);
+    expect(cpCall!.ors).toEqual(["source.is.null,source.neq.historical_lead_list,assigned_agent_id.not.is.null"]);
   });
 
   it("[CB-3] missing tenant on the caller's profile ⇒ NO client_profiles SELECT at all (fail closed)", async () => {

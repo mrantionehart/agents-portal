@@ -5,6 +5,7 @@
 // budget range formatting (mirrors AP2.1D), sanitization. No DB / DOM.
 // ============================================================================
 
+import { ownsClient } from "./client-access";
 import type { AssignmentBucket, ClientListItem } from "./types";
 
 export type TempFilter = "all" | "hot" | "warm" | "cold";
@@ -28,7 +29,7 @@ export function deriveBucket(
   callerId: string
 ): AssignmentBucket {
   if (p.assigned_agent_id === callerId) return "assigned";
-  if (p.claimed_by === callerId) return "claimed";
+  if (ownsClient(p, callerId)) return "claimed";
   if (p.visibility === "dispo_feed" && p.status === "dispo") return "dispo";
   return null;
 }
